@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loxi-Edit Studio</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --surface: #12141a;
+      --raised: #171a22;
+      --input: #0e1015;
+      --border: #232734;
+      --border-strong: #2f3547;
+      --text: #f1f3f7;
+      --text-secondary: #b7bfce;
+      --muted: #7f8799;
+      --accent: #6e7ff3;
+      --accent-hover: #8090f7;
+      --ok: #4ade80;
+      --warn: #f59e0b;
+      --danger: #e5484d;
+      --danger-hover: #ef5f63;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    /* Standalone header (automatically hidden when embedded inside Tauri shell) */
+    .standalone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    body.embedded .standalone-header { display: none; }
+
+    .standalone-header h1 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-right a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 12.5px;
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .header-right a:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(74, 222, 128, 0.45); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--danger); }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 22px 28px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Drag & drop reference character upload */
+    .dropzone {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--input);
+      border: 1px dashed var(--border-strong);
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: center;
+      padding: 14px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(110, 127, 243, 0.06);
+    }
+    .dropzone.has-image {
+      border-style: solid;
+      border-color: var(--border);
+      padding: 0;
+    }
+    .dropzone img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #101218;
+    }
+    .dropzone-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .dropzone-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      max-width: 240px;
+    }
+    .dropzone .replace-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(12, 13, 16, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+      display: none;
+    }
+    .dropzone.has-image:hover .replace-hint { display: block; }
+    #refInput { display: none; }
+
+    /* Two-hands skin-tone warning banner */
+    .warning-banner {
+      margin-top: 13px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .warning-icon {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+    .warning-body {
+      font-size: 12px;
+      color: #e5d5b3;
+      line-height: 1.45;
+    }
+    .warning-body strong {
+      color: #fcd34d;
+      font-weight: 600;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .field-full { grid-column: 1 / -1; }
+
+    label.field {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    select:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .toggles {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    .toggle-row input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      background: var(--raised);
+      color: var(--text);
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) {
+      background: #1f232e;
+      border-color: var(--border-strong);
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
+
+    /* Right Column: OBS Destination + Optional Peek + Telemetry */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .obs-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+    }
+
+    .obs-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #08090c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .obs-stage canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .obs-stage.peek-on canvas { display: block; }
+    .obs-stage.peek-on .obs-placeholder { display: none; }
+
+    .obs-placeholder {
+      text-align: center;
+      padding: 24px;
+      max-width: 390px;
+    }
+    .obs-badge-lg {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+    .obs-placeholder h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .obs-placeholder p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .stage-badges {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+    }
+    .badge-chip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      display: none;
+    }
+    .badge-chip.compiled {
+      background: rgba(74, 222, 128, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      color: var(--ok);
+    }
+    .badge-chip.rec {
+      background: rgba(229, 72, 77, 0.9);
+      color: #fff;
+    }
+
+    .obs-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .obs-actions-left, .obs-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .telemetry-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+    }
+    .telemetry-items strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .telemetry-items strong.good { color: var(--ok); }
+    .telemetry-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    #downloadLink {
+      display: none;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: rgba(74, 222, 128, 0.12);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      color: var(--ok);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header class="standalone-header">
+    <h1>Loxi-Edit Studio</h1>
+    <div class="header-right">
+      <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Checking B200…</span></span>
+      <a href="/">Clip Swapper (Gradio)</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: Character & Stream Controls -->
+    <section class="card">
+      <div class="section-label">
+        <span>Reference Character</span>
+        <span id="refMeta" style="font-weight: 500; text-transform: none; letter-spacing: 0;"></span>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload reference character image">
+        <div class="dropzone-title">Drop character image or click to browse</div>
+        <div class="dropzone-sub">Half-body on a clean white background with hands visible gives the strongest skin-tone match.</div>
+        <span class="replace-hint">Change image</span>
+      </div>
+      <input type="file" id="refInput" accept="image/*" />
+
+      <!-- Two-hands skin tone warning -->
+      <div class="warning-banner" role="note">
+        <div class="warning-icon">!</div>
+        <div class="warning-body">
+          <strong>Start with both hands in frame:</strong> Keep both hands clearly visible during the first ~1 second after clicking <strong>Start Live Character Swap</strong> (and at the start of recorded videos) so the model locks in your character's hand skin tone.
+        </div>
+      </div>
+
+      <div class="field-grid">
+        <div class="field-full">
+          <label class="field" for="resSelect">Resolution</label>
+          <select id="resSelect">
+            <option value="640x480" selected>640×480 — Balanced Real-Time (4:3 · ~19 FPS)</option>
+            <option value="768x576">768×576 — High Quality (4:3 · ~13 FPS)</option>
+            <option value="512x384">512×384 — Max FPS (4:3)</option>
+            <option value="832x480">832×480 — Widescreen (16:9)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field" for="pipelineSelect">Pipeline Depth</label>
+          <select id="pipelineSelect">
+            <option value="4" selected>4 in-flight (Max FPS)</option>
+            <option value="3">3 in-flight (Balanced)</option>
+            <option value="2">2 in-flight (Snappy)</option>
+            <option value="1">1 in-flight (Min Lag)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field" for="seedInput">Seed</label>
+          <input type="number" id="seedInput" value="43" />
+        </div>
+
+        <div class="field-full">
+          <label class="field" for="qualRange">Stream JPEG Quality: <span id="qualVal" style="color:var(--text);">80</span>%</label>
+          <input type="range" id="qualRange" min="50" max="95" value="80" step="5" />
+        </div>
+
+        <div class="field-full">
+          <label class="field" for="fpsRange">Capture Rate: <span id="fpsVal" style="color:var(--text);">24</span> FPS</label>
+          <input type="range" id="fpsRange" min="12" max="24" value="24" step="2" />
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label class="toggle-row">
+          <span>Steady-state compiled DiT (chunk 6+)</span>
+          <input type="checkbox" id="compileToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Auto-open OBS Preview window on start</span>
+          <input type="checkbox" id="autoObsToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Mirror output horizontally</span>
+          <input type="checkbox" id="mirrorToggle" />
+        </label>
+      </div>
+
+      <div class="btn-stack">
+        <button id="streamBtn" class="primary" disabled>Start Live Character Swap</button>
+        <div class="btn-pair">
+          <button id="recordBtn" disabled>Record Output</button>
+          <button id="copyObsUrlBtn" title="Paste into OBS Browser Source for zero-window capture">Copy OBS URL</button>
+        </div>
+        <a id="downloadLink" download="loxi-live-swap.webm">Download Recorded Output (.webm)</a>
+      </div>
+    </section>
+
+    <!-- RIGHT: OBS Output Destination & Live Telemetry (No Webcam Preview Clutter) -->
+    <div class="right-stack">
+      <section class="obs-card">
+        <div class="section-label">
+          <span>OBS Output Feed</span>
+          <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; letter-spacing:0; font-weight:500; cursor:pointer; color:var(--text-secondary);">
+            <input type="checkbox" id="localPeekToggle" style="accent-color:var(--accent);" />
+            <span>Monitor output here</span>
+          </label>
+        </div>
+
+        <div id="obsStage" class="obs-stage">
+          <canvas id="outputCanvas" width="640" height="480"></canvas>
+          <div class="obs-placeholder">
+            <div class="obs-badge-lg">
+              <span id="obsDot" class="dot"></span>
+              <span id="obsStateLabel">Ready to Stream to OBS</span>
+            </div>
+            <h3 id="obsHeadline">No duplicate preview — max performance</h3>
+            <p id="obsDesc">
+              Upload a reference character and click <strong>Start Live Character Swap</strong>. Your webcam captures silently in the background and frames stream directly into the clean <strong>Loxi-Edit OBS Preview</strong> window (or OBS Browser Source).
+            </p>
+          </div>
+          <div class="stage-badges">
+            <span id="compileBadge" class="badge-chip compiled">COMPILED</span>
+            <span id="recBadge" class="badge-chip rec">● REC</span>
+          </div>
+        </div>
+
+        <div class="obs-actions">
+          <div class="obs-actions-left">
+            <button id="sendObsBgBtn">Send to OBS (Background Window)</button>
+            <button id="focusObsBtn">Focus OBS Window</button>
+          </div>
+          <div class="obs-actions-right">
+            <span style="font-size:11.5px; color:var(--muted);">OBS → Window Capture → <code style="font-family:var(--font-mono); color:var(--text-secondary);">Loxi-Edit OBS Preview</code></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Minimal single-line engine telemetry strip -->
+      <section class="telemetry-strip">
+        <div class="telemetry-items">
+          <span>Latency<strong id="mLat">—</strong></span>
+          <span>GPU<strong id="mGpuFps" class="good">—</strong></span>
+          <span>Live<strong id="mLiveFps">—</strong></span>
+          <span>DiT/VAE<strong id="mSplit">—</strong></span>
+          <span>Chunks<strong id="mChunks">0</strong></span>
+        </div>
+        <div id="logBox" class="telemetry-status">Ready · hold both hands in frame on start</div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Hidden offscreen webcam & capture elements (no visual webcam preview clutter) -->
+  <video id="webcamVideo" autoplay playsinline muted style="display:none;"></video>
+  <canvas id="captureCanvas" width="640" height="480" style="display:none;"></canvas>
+
+  <script>
+    const isEmbedded = window.parent && window.parent !== window;
+    if (isEmbedded) document.body.classList.add("embedded");
+
+    const dropzone = document.getElementById("dropzone");
+    const refInput = document.getElementById("refInput");
+    const refMeta = document.getElementById("refMeta");
+    const resSelect = document.getElementById("resSelect");
+    const pipelineSelect = document.getElementById("pipelineSelect");
+    const compileToggle = document.getElementById("compileToggle");
+    const autoObsToggle = document.getElementById("autoObsToggle");
+    const mirrorToggle = document.getElementById("mirrorToggle");
+    const localPeekToggle = document.getElementById("localPeekToggle");
+    const streamBtn = document.getElementById("streamBtn");
+    const recordBtn = document.getElementById("recordBtn");
+    const copyObsUrlBtn = document.getElementById("copyObsUrlBtn");
+    const sendObsBgBtn = document.getElementById("sendObsBgBtn");
+    const focusObsBtn = document.getElementById("focusObsBtn");
+    const downloadLink = document.getElementById("downloadLink");
+    const webcamVideo = document.getElementById("webcamVideo");
+    const outputCanvas = document.getElementById("outputCanvas");
+    const outputCtx = outputCanvas.getContext("2d");
+    const captureCanvas = document.getElementById("captureCanvas");
+    const captureCtx = captureCanvas.getContext("2d");
+    const obsStage = document.getElementById("obsStage");
+    const obsDot = document.getElementById("obsDot");
+    const obsStateLabel = document.getElementById("obsStateLabel");
+    const obsHeadline = document.getElementById("obsHeadline");
+    const obsDesc = document.getElementById("obsDesc");
+    const compileBadge = document.getElementById("compileBadge");
+    const recBadge = document.getElementById("recBadge");
+    const logBox = document.getElementById("logBox");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const gpuMeta = document.getElementById("gpuMeta");
+    const fpsRange = document.getElementById("fpsRange");
+    const fpsVal = document.getElementById("fpsVal");
+    const qualRange = document.getElementById("qualRange");
+    const qualVal = document.getElementById("qualVal");
+
+    // In Tauri desktop, default local peek OFF (frames go straight to OBS window with zero duplicate draw).
+    // In a plain browser tab, default local peek ON so the user sees output right away.
+    localPeekToggle.checked = !isEmbedded;
+    obsStage.classList.toggle("peek-on", localPeekToggle.checked);
+    localPeekToggle.addEventListener("change", () => {
+      obsStage.classList.toggle("peek-on", localPeekToggle.checked);
+    });
+
+    if (!isEmbedded) {
+      sendObsBgBtn.style.display = "none";
+      focusObsBtn.textContent = "Open Pop-out OBS Window";
+    }
+
+    let targetW = 640;
+    let targetH = 480;
+    let refDataUrl = null;
+    let mediaStream = null;
+    let ws = null;
+    let streaming = false;
+    let inFlightCount = 0;
+    let seqCounter = 0;
+    let needFrames = 5;
+    let captureTimer = null;
+    let playbackTimer = null;
+    let pendingFrames = [];
+    let playbackQueue = [];
+    let chunksDone = 0;
+    let capturingFrame = false;
+    let paceMs = 55;
+    let lastChunkArrivalAt = 0;
+    let ewmaChunkIntervalMs = 0;
+
+    let recorder = null;
+    let recordedChunks = [];
+    let recording = false;
+
+    fpsRange.oninput = () => { fpsVal.textContent = fpsRange.value; };
+    qualRange.oninput = () => { qualVal.textContent = qualRange.value; };
+
+    function parseSelectedRes() {
+      const [w, h] = resSelect.value.split("x").map((n) => parseInt(n, 10));
+      return { w, h };
+    }
+
+    function applyCanvasSize(w, h) {
+      targetW = w;
+      targetH = h;
+      outputCanvas.width = w;
+      outputCanvas.height = h;
+      captureCanvas.width = w;
+      captureCanvas.height = h;
+    }
+
+    resSelect.addEventListener("change", () => {
+      const { w, h } = parseSelectedRes();
+      applyCanvasSize(w, h);
+    });
+
+    function log(msg) {
+      logBox.textContent = msg;
+    }
+
+    function requestObsWindow(background) {
+      const { w, h } = parseSelectedRes();
+      if (isEmbedded) {
+        window.parent.postMessage(
+          { type: "loxi-open-obs", width: w, height: h, background: !!background },
+          "*"
+        );
+      } else {
+        window.open("/preview", "loxi_obs_preview", `width=${w},height=${h},menubar=no,toolbar=no,location=no,status=no`);
+      }
+    }
+
+    sendObsBgBtn.addEventListener("click", () => {
+      requestObsWindow(true);
+      log("OBS Preview window active in background (visible to OBS Window Capture).");
+    });
+    focusObsBtn.addEventListener("click", () => requestObsWindow(false));
+
+    copyObsUrlBtn.addEventListener("click", async () => {
+      const url = `${location.origin}/preview`;
+      try {
+        await navigator.clipboard.writeText(url);
+        log(`Copied OBS Browser Source URL: ${url}`);
+      } catch {
+        log(`OBS Browser Source URL: ${url}`);
+      }
+    });
+
+    function updateButtons() {
+      streamBtn.disabled = !refDataUrl;
+      streamBtn.textContent = streaming ? "Stop Live Character Swap" : "Start Live Character Swap";
+      streamBtn.className = streaming ? "danger" : "primary";
+      resSelect.disabled = streaming;
+      compileToggle.disabled = streaming;
+      recordBtn.disabled = !streaming;
+      recordBtn.textContent = recording ? "Stop Recording" : "Record Output";
+    }
+
+    function loadRefFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        refDataUrl = reader.result;
+        const img = new Image();
+        img.onload = () => {
+          refMeta.textContent = `${img.naturalWidth}×${img.naturalHeight}`;
+        };
+        img.src = refDataUrl;
+        dropzone.classList.add("has-image");
+        dropzone.innerHTML = `<img src="${refDataUrl}" alt="Reference character" /><span class="replace-hint">Change image</span>`;
+        log("Reference character loaded. Hold both hands in frame when clicking Start.");
+        updateButtons();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    dropzone.addEventListener("click", () => refInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); refInput.click(); }
+    });
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) loadRefFile(e.dataTransfer.files[0]);
+    });
+    refInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) loadRefFile(e.target.files[0]);
+    });
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        const compiled = (data.compiled_resolutions || []).join(", ") || "none";
+        statusDot.className = "dot ok";
+        statusText.textContent = `${data.gpu} · Ready`;
+        if (gpuMeta) gpuMeta.textContent = `${data.gpu} · compiled: ${compiled}`;
+      } catch {
+        statusDot.className = "dot err";
+        statusText.textContent = "Backend unreachable";
+      }
+    }
+    checkHealth();
+
+    async function ensureWebcam() {
+      if (mediaStream) return true;
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 768 }, height: { ideal: 576 }, frameRate: { ideal: 24 } },
+          audio: false,
+        });
+        webcamVideo.srcObject = mediaStream;
+        await webcamVideo.play();
+        return true;
+      } catch (err) {
+        log(`Webcam error: ${err.message}`);
+        return false;
+      }
+    }
+
+    function releaseWebcam() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+        webcamVideo.srcObject = null;
+      }
+    }
+
+    function captureFrameBytes() {
+      return new Promise((resolve) => {
+        const vw = webcamVideo.videoWidth;
+        const vh = webcamVideo.videoHeight;
+        if (!vw || !vh) { resolve(null); return; }
+        const scale = Math.max(targetW / vw, targetH / vh);
+        const sw = targetW / scale;
+        const sh = targetH / scale;
+        captureCtx.drawImage(
+          webcamVideo,
+          (vw - sw) / 2,
+          (vh - sh) / 2,
+          sw,
+          sh,
+          0,
+          0,
+          targetW,
+          targetH
+        );
+        const q = parseInt(qualRange.value, 10) / 100.0;
+        captureCanvas.toBlob(async (blob) => {
+          if (!blob) { resolve(null); return; }
+          const buf = await blob.arrayBuffer();
+          resolve(new Uint8Array(buf));
+        }, "image/jpeg", q);
+      });
+    }
+
+    function packBinaryChunk(seqId, framesU8) {
+      let totalBytes = 6;
+      for (const f of framesU8) totalBytes += 4 + f.byteLength;
+      const out = new ArrayBuffer(totalBytes);
+      const view = new DataView(out);
+      const u8 = new Uint8Array(out);
+      view.setUint32(0, seqId, true);
+      view.setUint16(4, framesU8.length, true);
+      let off = 6;
+      for (const f of framesU8) {
+        view.setUint32(off, f.byteLength, true);
+        off += 4;
+        u8.set(f, off);
+        off += f.byteLength;
+      }
+      return out;
+    }
+
+    function unpackBinaryChunk(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const seqId = view.getUint32(0, true);
+      const totalMs = view.getFloat32(4, true);
+      const ditMs = view.getFloat32(8, true);
+      const encodeMs = view.getFloat32(12, true);
+      const decodeMs = view.getFloat32(16, true);
+      const gpuFps = view.getFloat32(20, true);
+      const flags = view.getUint8(24);
+      const numFrames = view.getUint16(25, true);
+      let off = 27;
+      const blobs = [];
+      for (let i = 0; i < numFrames; i++) {
+        const flen = view.getUint32(off, true);
+        off += 4;
+        blobs.push(new Blob([new Uint8Array(arrayBuffer, off, flen)], { type: "image/jpeg" }));
+        off += flen;
+      }
+      return {
+        seqId,
+        stats: {
+          total_ms: totalMs,
+          dit_ms: ditMs,
+          encode_ms: encodeMs,
+          decode_ms: decodeMs,
+          fps: gpuFps,
+          used_compiled_dit: (flags & 1) === 1,
+        },
+        blobs,
+      };
+    }
+
+    function startLoops() {
+      const fps = parseInt(fpsRange.value, 10);
+      const intervalMs = Math.round(1000 / fps);
+
+      captureTimer = setInterval(async () => {
+        if (!streaming || !ws || ws.readyState !== WebSocket.OPEN || capturingFrame) return;
+        capturingFrame = true;
+        try {
+          const jpegBytes = await captureFrameBytes();
+          if (!jpegBytes || !streaming) return;
+          pendingFrames.push(jpegBytes);
+          const maxBuf = needFrames * 2;
+          if (pendingFrames.length > maxBuf) {
+            pendingFrames = pendingFrames.slice(-needFrames);
+          }
+          const maxInFlight = parseInt(pipelineSelect.value, 10) || 4;
+          if (inFlightCount < maxInFlight && pendingFrames.length >= needFrames) {
+            const batch = pendingFrames.splice(0, needFrames);
+            const seq = seqCounter++;
+            needFrames = 4;
+            inFlightCount += 1;
+            ws.send(packBinaryChunk(seq, batch));
+          }
+        } finally {
+          capturingFrame = false;
+        }
+      }, intervalMs);
+
+      let lastDrawAt = 0;
+      playbackTimer = setInterval(() => {
+        if (playbackQueue.length === 0) return;
+        const now = performance.now();
+        const targetPace = Math.max(intervalMs, Math.min(240, Math.round(paceMs)));
+        if (now - lastDrawAt < targetPace * 0.85 && playbackQueue.length <= 5) return;
+        lastDrawAt = now;
+        const item = playbackQueue.shift();
+        const needLocalDraw = localPeekToggle.checked || recording;
+
+        if (needLocalDraw && item.bmp) {
+          outputCtx.save();
+          if (mirrorToggle.checked) {
+            outputCtx.translate(targetW, 0);
+            outputCtx.scale(-1, 1);
+          }
+          outputCtx.drawImage(item.bmp, 0, 0, targetW, targetH);
+          outputCtx.restore();
+        }
+        if (item.bmp && item.bmp.close) item.bmp.close();
+
+        if (isEmbedded && item.blob) {
+          try {
+            window.parent.postMessage(
+              {
+                type: "loxi-preview-frame",
+                blob: item.blob,
+                width: targetW,
+                height: targetH,
+                mirror: !!mirrorToggle.checked,
+              },
+              "*"
+            );
+          } catch {}
+        }
+      }, 12);
+    }
+
+    function stopStreaming() {
+      streaming = false;
+      inFlightCount = 0;
+      capturingFrame = false;
+      clearInterval(captureTimer);
+      clearInterval(playbackTimer);
+      captureTimer = null;
+      playbackTimer = null;
+      pendingFrames = [];
+      for (const item of playbackQueue) {
+        if (item && item.bmp && item.bmp.close) item.bmp.close();
+      }
+      playbackQueue = [];
+      compileBadge.style.display = "none";
+      obsDot.className = "dot";
+      obsStateLabel.textContent = "Stream Stopped";
+      obsHeadline.textContent = "Ready for next session";
+      if (recording) stopRecording();
+      if (ws) {
+        try {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "stop" }));
+          ws.close();
+        } catch {}
+        ws = null;
+      }
+      releaseWebcam();
+      updateButtons();
+      checkHealth();
+    }
+
+    streamBtn.addEventListener("click", async () => {
+      if (streaming) {
+        stopStreaming();
+        log("Live stream stopped and webcam released.");
+        return;
+      }
+
+      const okCam = await ensureWebcam();
+      if (!okCam) return;
+
+      const { w, h } = parseSelectedRes();
+      applyCanvasSize(w, h);
+
+      // Automatically open clean OBS Preview window in background when starting swap
+      if (autoObsToggle.checked) {
+        requestObsWindow(true);
+      }
+
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/stream`);
+      ws.binaryType = "arraybuffer";
+
+      streaming = true;
+      inFlightCount = 0;
+      seqCounter = 0;
+      needFrames = 5;
+      chunksDone = 0;
+      lastChunkArrivalAt = 0;
+      ewmaChunkIntervalMs = 0;
+      pendingFrames = [];
+      playbackQueue = [];
+      document.getElementById("mChunks").textContent = "0";
+      document.getElementById("mLiveFps").textContent = "—";
+      compileBadge.style.display = "none";
+      obsDot.className = "dot warn";
+      obsStateLabel.textContent = "Initializing B200 Session…";
+      obsHeadline.textContent = "Hold both hands visible in frame";
+      obsDesc.textContent = "Chunk #0 is anchoring your reference character and hand skin tone.";
+      log(`Connecting binary stream (${w}×${h})… keep both hands in frame for the first second.`);
+      updateButtons();
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          type: "init",
+          image: refDataUrl,
+          width: w,
+          height: h,
+          compile_steady: compileToggle.checked,
+          seed: parseInt(document.getElementById("seedInput").value, 10) || 43,
+          jpeg_quality: parseInt(qualRange.value, 10) || 80,
+        }));
+      };
+
+      ws.onmessage = async (event) => {
+        if (event.data instanceof ArrayBuffer) {
+          inFlightCount = Math.max(0, inFlightCount - 1);
+          chunksDone += 1;
+          const now = performance.now();
+          const { stats, blobs } = unpackBinaryChunk(event.data);
+
+          if (lastChunkArrivalAt > 0 && stats.total_ms < 2000) {
+            const dt = now - lastChunkArrivalAt;
+            ewmaChunkIntervalMs = ewmaChunkIntervalMs === 0 ? dt : ewmaChunkIntervalMs * 0.75 + dt * 0.25;
+            const liveFps = (blobs.length * 1000) / ewmaChunkIntervalMs;
+            document.getElementById("mLiveFps").textContent = `${liveFps.toFixed(1)} FPS`;
+            paceMs = ewmaChunkIntervalMs / Math.max(blobs.length, 1);
+          } else {
+            paceMs = stats.total_ms / Math.max(blobs.length, 1);
+          }
+          lastChunkArrivalAt = now;
+
+          document.getElementById("mLat").textContent = `${Math.round(stats.total_ms)} ms`;
+          document.getElementById("mGpuFps").textContent = `${stats.fps.toFixed(1)} FPS`;
+          document.getElementById("mSplit").textContent = `${Math.round(stats.dit_ms)} / ${Math.round(stats.encode_ms + stats.decode_ms)}`;
+          document.getElementById("mChunks").textContent = String(chunksDone);
+          compileBadge.style.display = stats.used_compiled_dit ? "inline-block" : "none";
+
+          obsDot.className = "dot ok";
+          obsStateLabel.textContent = `Streaming Live to OBS (${w}×${h})`;
+          obsHeadline.textContent = "Sending frames to Loxi-Edit OBS Preview";
+          obsDesc.textContent = "Zero duplicate local canvas rendering active. Toggle 'Monitor output here' above if you want a local peek.";
+
+          // Only decode ImageBitmaps locally when local monitor or recording is active!
+          const needLocalBmp = localPeekToggle.checked || recording;
+          const bitmaps = needLocalBmp
+            ? await Promise.all(blobs.map((b) => createImageBitmap(b)))
+            : blobs.map(() => null);
+
+          for (let i = 0; i < blobs.length; i++) {
+            playbackQueue.push({ bmp: bitmaps[i], blob: blobs[i] });
+            if (playbackQueue.length > 16) {
+              const dropped = playbackQueue.shift();
+              if (dropped && dropped.bmp && dropped.bmp.close) dropped.bmp.close();
+            }
+          }
+
+          const modeLabel = stats.used_compiled_dit ? "compiled" : "warmup";
+          log(`${w}×${h} · ${modeLabel} · in-flight ${inFlightCount}/${pipelineSelect.value} · chunk #${chunksDone} · ${Math.round(stats.total_ms)} ms (${stats.fps.toFixed(1)} FPS)`);
+          return;
+        }
+
+        const msg = JSON.parse(event.data);
+        if (msg.type === "ready") {
+          needFrames = msg.initial_frames || 5;
+          applyCanvasSize(msg.width, msg.height);
+          const compileHint = (msg.compile_steady && !msg.compiled_ready)
+            ? " Chunk #6 will run a one-time ~45s compile for this preset."
+            : "";
+          log(`Stream active (${msg.width}×${msg.height}) — hold both hands visible now.${compileHint}`);
+          startLoops();
+        } else if (msg.type === "error") {
+          log(`Server error: ${msg.message}`);
+          stopStreaming();
+        }
+      };
+
+      ws.onerror = () => { log("WebSocket connection error."); stopStreaming(); };
+      ws.onclose = () => { if (streaming) { log("WebSocket disconnected."); stopStreaming(); } };
+    });
+
+    function startRecording() {
+      const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((t) =>
+        MediaRecorder.isTypeSupported(t)
+      );
+      if (!mime) { log("Browser MediaRecorder does not support WebM."); return; }
+      recordedChunks = [];
+      const fps = parseInt(fpsRange.value, 10);
+      const stream = outputCanvas.captureStream(fps);
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: mime });
+        if (downloadLink.dataset.url) URL.revokeObjectURL(downloadLink.dataset.url);
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.dataset.url = url;
+        downloadLink.style.display = "block";
+        log(`Recording saved (${(blob.size / (1024 * 1024)).toFixed(2)} MB).`);
+      };
+      recorder.start(250);
+      recording = true;
+      recBadge.style.display = "inline-block";
+      downloadLink.style.display = "none";
+      updateButtons();
+    }
+
+    function stopRecording() {
+      recording = false;
+      recBadge.style.display = "none";
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      updateButtons();
+    }
+
+    recordBtn.addEventListener("click", () => {
+      if (recording) stopRecording();
+      else startRecording();
+    });
+
+    window.addEventListener("beforeunload", () => stopStreaming());
+  </script>
+</body>
+</html>

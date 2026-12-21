@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.mp4
+*.webm
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/dist-pkg/
+

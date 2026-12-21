@@ -1,0 +1,69 @@
+name: Build Loxi-Edit Desktop (macOS .pkg & Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-macos-pkg:
+    name: macOS Universal (.pkg + .dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Build Universal .app, .dmg, and Apple .pkg
+        run: |
+          chmod +x desktop/scripts/build-macos-pkg.sh
+          desktop/scripts/build-macos-pkg.sh
+
+      - name: Upload macOS .pkg and .dmg artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoxiEdit-macOS-Universal
+          path: |
+            desktop/dist-pkg/LoxiEdit-Universal.pkg
+            desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  build-windows:
+    name: Windows (.exe + .msi)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Build Windows installers
+        working-directory: desktop
+        run: |
+          npm install
+          npx tauri build
+
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoxiEdit-Windows-x64
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi

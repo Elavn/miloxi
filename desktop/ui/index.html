@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loxi-Edit Studio</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --bar: #12141a;
+      --panel: #151821;
+      --raised: #1a1e29;
+      --input: #0e1015;
+      --border: #232734;
+      --border-strong: #2f3547;
+      --text: #f1f3f7;
+      --text-secondary: #b7bfce;
+      --muted: #7f8799;
+      --accent: #6e7ff3;
+      --accent-hover: #8090f7;
+      --ok: #4ade80;
+      --warn: #f59e0b;
+      --danger: #e5484d;
+      --danger-hover: #ef5f63;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      font-size: 13px;
+    }
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+    .topbar {
+      height: 48px;
+      flex-shrink: 0;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #273469 0%, #5b6ee1 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px rgba(245, 158, 11, 0.45); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(74, 222, 128, 0.5); }
+    .dot.err { background: var(--danger); }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5.5px 10px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 550;
+      letter-spacing: -0.01em;
+      background: var(--raised);
+      color: var(--text-secondary);
+      transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) {
+      background: #222735;
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
+    button.danger { background: rgba(229, 72, 77, 0.16); border-color: rgba(229, 72, 77, 0.45); color: #fca5a5; font-weight: 600; }
+    button.danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+    button.active { border-color: var(--accent); color: #dce3ff; background: rgba(110, 127, 243, 0.16); }
+
+    .auto-stop {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+    .auto-stop input { accent-color: var(--accent); }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #studioFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      background: var(--bg);
+    }
+    .splash {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow-y: auto;
+    }
+    .splash-card {
+      width: 100%;
+      max-width: 650px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 28px;
+    }
+    .splash-card h1 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .splash-card p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .warning-banner {
+      margin-bottom: 16px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      font-size: 12px;
+      color: #e5d5b3;
+      line-height: 1.45;
+    }
+    .warning-banner strong { color: #fcd34d; }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .info-box {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+    }
+    .info-box .k { color: var(--muted); margin-bottom: 4px; }
+    .info-box .v {
+      font-family: var(--font-mono);
+      word-break: break-all;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .setup-box {
+      background: rgba(245, 158, 11, 0.07);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      display: none;
+    }
+    .setup-box pre {
+      margin: 8px 0 0;
+      padding: 10px;
+      background: var(--bg);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      overflow-x: auto;
+      color: #dbeafe;
+    }
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .action-row button { padding: 9px 15px; font-size: 12.5px; }
+
+    .settings-pop {
+      position: absolute;
+      top: 8px;
+      right: 14px;
+      width: 390px;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6);
+      z-index: 40;
+      display: none;
+    }
+    .settings-pop h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+    .settings-pop label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .settings-pop input[type="text"] {
+      width: 100%;
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+    }
+    .settings-pop .pop-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .log-drawer {
+      height: 195px;
+      flex-shrink: 0;
+      background: #08090c;
+      border-top: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+    }
+    .log-drawer.open { display: flex; }
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    #logPre {
+      flex: 1;
+      margin: 0;
+      padding: 10px 12px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: #a9b4c9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">L</span>
+        <span class="brand-title">Loxi-Edit</span>
+        <span class="status-pill">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Idle · GPU Off</span>
+        </span>
+      </div>
+
+      <div class="controls">
+        <button id="spinBtn" class="primary">Spin Up B200</button>
+        <button id="obsBtn" title="Focus or open the clean Loxi-Edit OBS Preview window">OBS Window</button>
+        <button id="gradioBtn" disabled title="Switch between Live Studio and Gradio Clip Swapper">Clip Mode</button>
+        <button id="logsBtn">Logs</button>
+        <button id="settingsBtn">Settings</button>
+        <label class="auto-stop" title="Automatically run `modal app stop --yes` when closing this window">
+          <input type="checkbox" id="autoStopChk" checked />
+          <span>Auto-stop</span>
+        </label>
+        <button id="stopBtn" class="danger">Force Stop GPU</button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <div id="settingsPop" class="settings-pop">
+        <h3>Desktop &amp; Modal Settings</h3>
+        <label for="pythonInput">Python Interpreter Path (blank = auto-detect)</label>
+        <input type="text" id="pythonInput" placeholder="e.g. ~/.loxi-edit/venv/bin/python" />
+        <label for="urlInput">Manual Modal URL Override (optional)</label>
+        <input type="text" id="urlInput" placeholder="https://workspace--loxi-edit-h100-loxieditservice-web.modal.run" />
+        <div class="pop-actions">
+          <button id="connectManualBtn">Connect URL</button>
+          <button id="saveSettingsBtn" class="primary">Save</button>
+        </div>
+      </div>
+
+      <div id="splash" class="splash">
+        <div class="splash-card">
+          <h1>Loxi-Edit Studio</h1>
+          <p id="splashMsg">
+            Real-time character replacement on Modal NVIDIA B200. Deploys silently in the background with no terminal windows — upload your character, click Start, and capture cleanly in OBS.
+          </p>
+
+          <div class="warning-banner">
+            <strong>Reminder — start with both hands in frame:</strong> Keep both hands visible for the first ~1 second of live streams and recorded videos so your reference character's hand skin tone locks in accurately.
+          </div>
+
+          <div id="setupBox" class="setup-box">
+            <strong>Modal authentication not found (<code>~/.modal.toml</code> missing).</strong>
+            Run this once in Terminal, then click <em>Refresh Status</em>:
+            <pre id="setupCmd"></pre>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-box">
+              <div class="k">Detected Python</div>
+              <div class="v" id="infoPython">Checking…</div>
+            </div>
+            <div class="info-box">
+              <div class="k">Modal Auth (~/.modal.toml)</div>
+              <div class="v" id="infoAuth">Checking…</div>
+            </div>
+            <div class="info-box">
+              <div class="k">Bundled Modal Payload</div>
+              <div class="v" id="infoBackend">Checking…</div>
+            </div>
+            <div class="info-box">
+              <div class="k">Active Modal App</div>
+              <div class="v" id="infoSession">Stopped (0 active tasks)</div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="splashSpinBtn" class="primary">Spin Up Modal B200</button>
+            <button id="splashObsBtn">Open OBS Preview Window</button>
+            <button id="refreshBtn">Refresh Status</button>
+          </div>
+        </div>
+      </div>
+
+      <iframe
+        id="studioFrame"
+        allow="camera; microphone; autoplay; display-capture"
+      ></iframe>
+    </div>
+
+    <section id="logDrawer" class="log-drawer">
+      <div class="log-header">
+        <span>Modal Background Process Logs</span>
+        <button id="clearLogsBtn" style="padding: 2px 8px; font-size: 11px;">Clear</button>
+      </div>
+      <pre id="logPre"></pre>
+    </section>
+  </div>
+
+  <script>
+    const tauriCore = window.__TAURI__?.core;
+    const tauriEvent = window.__TAURI__?.event;
+    const invoke = tauriCore ? tauriCore.invoke : null;
+
+    const obsChannel = new BroadcastChannel("loxi-obs-preview");
+
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const spinBtn = document.getElementById("spinBtn");
+    const splashSpinBtn = document.getElementById("splashSpinBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const obsBtn = document.getElementById("obsBtn");
+    const splashObsBtn = document.getElementById("splashObsBtn");
+    const gradioBtn = document.getElementById("gradioBtn");
+    const logsBtn = document.getElementById("logsBtn");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsPop = document.getElementById("settingsPop");
+    const autoStopChk = document.getElementById("autoStopChk");
+    const pythonInput = document.getElementById("pythonInput");
+    const urlInput = document.getElementById("urlInput");
+    const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+    const connectManualBtn = document.getElementById("connectManualBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const splash = document.getElementById("splash");
+    const splashMsg = document.getElementById("splashMsg");
+    const setupBox = document.getElementById("setupBox");
+    const setupCmd = document.getElementById("setupCmd");
+    const studioFrame = document.getElementById("studioFrame");
+    const logDrawer = document.getElementById("logDrawer");
+    const logPre = document.getElementById("logPre");
+    const clearLogsBtn = document.getElementById("clearLogsBtn");
+
+    let activeUrl = null;
+    let activeAppId = null;
+    let showingGradio = false;
+    let healthPollTimer = null;
+
+    pythonInput.value = localStorage.getItem("loxi_python_override") || "";
+    urlInput.value = localStorage.getItem("loxi_manual_url") || "";
+
+    function setStatus(kind, text) {
+      statusDot.className = "dot" + (kind ? ` ${kind}` : "");
+      statusText.textContent = text;
+    }
+
+    function appendLog(line) {
+      const atBottom = logPre.scrollHeight - logPre.scrollTop - logPre.clientHeight < 40;
+      logPre.textContent += (logPre.textContent ? "\n" : "") + line;
+      if (logPre.textContent.length > 120000) logPre.textContent = logPre.textContent.slice(-90000);
+      if (atBottom) logPre.scrollTop = logPre.scrollHeight;
+    }
+
+    // Handle frame relay AND auto-open OBS Preview window requests from embedded /live studio
+    window.addEventListener("message", async (event) => {
+      const data = event.data;
+      if (!data) return;
+      if (data.type === "loxi-preview-frame" && data.blob) {
+        obsChannel.postMessage(data);
+      } else if (data.type === "loxi-open-obs" && invoke) {
+        try {
+          await invoke("open_obs_preview", {
+            width: data.width || 640,
+            height: data.height || 480,
+            background: Boolean(data.background),
+          });
+        } catch (err) {
+          appendLog(`[error] open_obs_preview failed: ${err}`);
+        }
+      }
+    });
+
+    function showStudio(baseUrl) {
+      activeUrl = baseUrl.replace(/\/+$/, "");
+      showingGradio = false;
+      gradioBtn.disabled = false;
+      gradioBtn.textContent = "Clip Mode";
+      document.getElementById("infoSession").textContent = activeAppId
+        ? `${activeAppId} · ${activeUrl}`
+        : activeUrl;
+      studioFrame.src = `${activeUrl}/live`;
+      studioFrame.style.display = "block";
+      splash.style.display = "none";
+    }
+
+    function hideStudio(message) {
+      clearInterval(healthPollTimer);
+      healthPollTimer = null;
+      studioFrame.src = "about:blank";
+      studioFrame.style.display = "none";
+      splash.style.display = "flex";
+      gradioBtn.disabled = true;
+      if (message) splashMsg.textContent = message;
+      obsChannel.postMessage({ type: "loxi-preview-clear" });
+    }
+
+    async function waitForHealthAndOpen(baseUrl) {
+      clearInterval(healthPollTimer);
+      setStatus("warn", "Warming B200 (~35–60s cached)…");
+      splashMsg.textContent = `Deployed at ${baseUrl}. Warming NVIDIA B200 container — open Logs to watch progress…`;
+
+      const checkOnce = async () => {
+        try {
+          const r = await fetch(`${baseUrl}/api/health`, { cache: "no-store" });
+          if (r.ok) {
+            const data = await r.json();
+            clearInterval(healthPollTimer);
+            healthPollTimer = null;
+            setStatus("ok", `LIVE · ${data.gpu || "NVIDIA B200"}`);
+            showStudio(baseUrl);
+            return true;
+          }
+        } catch {}
+        return false;
+      };
+
+      if (await checkOnce()) return;
+      healthPollTimer = setInterval(checkOnce, 3000);
+    }
+
+    async function refreshEnv() {
+      if (!invoke) {
+        setStatus("err", "Run inside LoxiEdit desktop app");
+        return;
+      }
+      try {
+        const info = await invoke("get_environment_info");
+        document.getElementById("infoPython").textContent = info.python_path;
+        document.getElementById("infoAuth").textContent = info.modal_toml_exists
+          ? "Authenticated (~/.modal.toml)"
+          : "Not authenticated";
+        document.getElementById("infoBackend").textContent = info.backend_dir;
+        autoStopChk.checked = info.auto_stop;
+
+        if (!info.modal_toml_exists) {
+          setupBox.style.display = "block";
+          setupCmd.textContent =
+            info.platform === "macos"
+              ? `python3.12 -m venv ~/.loxi-edit/venv\nsource ~/.loxi-edit/venv/bin/activate\npip install modal\nmodal token new`
+              : `python -m venv $HOME\\.loxi-edit\\venv\n& $HOME\\.loxi-edit\\venv\\Scripts\\python.exe -m pip install modal\n& $HOME\\.loxi-edit\\venv\\Scripts\\python.exe -m modal token new`;
+        } else {
+          setupBox.style.display = "none";
+        }
+
+        if (info.session && info.session.url && info.session.status === "running") {
+          activeAppId = info.session.app_id || null;
+          document.getElementById("infoSession").textContent = activeAppId
+            ? `${activeAppId} · ${info.session.url}`
+            : info.session.url;
+        }
+      } catch (err) {
+        appendLog(`[error] get_environment_info failed: ${err}`);
+      }
+    }
+
+    async function spinUp() {
+      if (!invoke) return;
+      spinBtn.disabled = true;
+      splashSpinBtn.disabled = true;
+      setStatus("warn", "Deploying B200…");
+      splashMsg.textContent = "Deploying modal_app.py silently in the background. Open Logs anytime to inspect progress.";
+      try {
+        const msg = await invoke("spin_up_modal", {
+          pythonOverride: pythonInput.value.trim() || null,
+        });
+        appendLog(`[desktop] ${msg}`);
+      } catch (err) {
+        setStatus("err", "Spin-up failed");
+        appendLog(`[error] ${err}`);
+        logDrawer.classList.add("open");
+        logsBtn.classList.add("active");
+        spinBtn.disabled = false;
+        splashSpinBtn.disabled = false;
+      }
+    }
+
+    async function forceStop() {
+      if (!invoke) return;
+      stopBtn.disabled = true;
+      setStatus("warn", "Force stopping GPU…");
+      hideStudio("Forcibly stopping Modal app and terminating any running B200 containers…");
+      try {
+        const res = await invoke("force_stop_modal", {
+          pythonOverride: pythonInput.value.trim() || null,
+        });
+        const stoppedList = (res.stopped || []).join(", ") || "none active";
+        appendLog(`[desktop] Force stop: stopped=[${stoppedList}] killed_pids=[${(res.killed_pids || []).join(",")}]`);
+        if (res.errors && res.errors.length) {
+          appendLog(`[desktop] Warnings: ${res.errors.join(" | ")}`);
+        }
+        activeUrl = null;
+        activeAppId = null;
+        document.getElementById("infoSession").textContent = "Stopped (0 active tasks)";
+        setStatus("", `Stopped · ${res.stopped?.length ? `halted ${stoppedList}` : "GPU Off"}`);
+        splashMsg.textContent = `Modal GPU forcibly stopped (${stoppedList}). Billing halted.`;
+      } catch (err) {
+        setStatus("err", "Force stop error");
+        appendLog(`[error] Force stop failed: ${err}`);
+        logDrawer.classList.add("open");
+        logsBtn.classList.add("active");
+      } finally {
+        stopBtn.disabled = false;
+        spinBtn.disabled = false;
+        splashSpinBtn.disabled = false;
+      }
+    }
+
+    async function openObsPreview(background = false) {
+      if (!invoke) return;
+      try {
+        await invoke("open_obs_preview", { width: 640, height: 480, background });
+      } catch (err) {
+        appendLog(`[error] Could not open OBS Preview: ${err}`);
+      }
+    }
+
+    spinBtn.addEventListener("click", spinUp);
+    splashSpinBtn.addEventListener("click", spinUp);
+    stopBtn.addEventListener("click", forceStop);
+    obsBtn.addEventListener("click", () => openObsPreview(false));
+    splashObsBtn.addEventListener("click", () => openObsPreview(false));
+    refreshBtn.addEventListener("click", refreshEnv);
+
+    gradioBtn.addEventListener("click", () => {
+      if (!activeUrl) return;
+      showingGradio = !showingGradio;
+      studioFrame.src = showingGradio ? `${activeUrl}/` : `${activeUrl}/live`;
+      gradioBtn.textContent = showingGradio ? "Live Mode" : "Clip Mode";
+    });
+
+    logsBtn.addEventListener("click", () => {
+      const open = logDrawer.classList.toggle("open");
+      logsBtn.classList.toggle("active", open);
+    });
+    clearLogsBtn.addEventListener("click", () => { logPre.textContent = ""; });
+
+    settingsBtn.addEventListener("click", () => {
+      settingsPop.style.display = settingsPop.style.display === "block" ? "none" : "block";
+    });
+
+    saveSettingsBtn.addEventListener("click", async () => {
+      localStorage.setItem("loxi_python_override", pythonInput.value.trim());
+      localStorage.setItem("loxi_manual_url", urlInput.value.trim());
+      if (invoke) {
+        await invoke("set_settings", {
+          pythonOverride: pythonInput.value.trim(),
+          autoStop: autoStopChk.checked,
+        });
+      }
+      settingsPop.style.display = "none";
+      await refreshEnv();
+    });
+
+    connectManualBtn.addEventListener("click", () => {
+      const u = urlInput.value.trim().replace(/\/+$/, "");
+      if (!u) return;
+      localStorage.setItem("loxi_manual_url", u);
+      settingsPop.style.display = "none";
+      waitForHealthAndOpen(u);
+    });
+
+    autoStopChk.addEventListener("change", async () => {
+      if (invoke) await invoke("set_settings", { autoStop: autoStopChk.checked });
+    });
+
+    if (tauriEvent) {
+      tauriEvent.listen("modal-log", (ev) => appendLog(String(ev.payload)));
+      tauriEvent.listen("modal-app-id", (ev) => {
+        activeAppId = String(ev.payload);
+        document.getElementById("infoSession").textContent = activeUrl
+          ? `${activeAppId} · ${activeUrl}`
+          : activeAppId;
+      });
+      tauriEvent.listen("modal-ready", (ev) => {
+        const url = String(ev.payload);
+        spinBtn.disabled = false;
+        splashSpinBtn.disabled = false;
+        waitForHealthAndOpen(url);
+      });
+      tauriEvent.listen("modal-status", (ev) => {
+        const st = String(ev.payload);
+        if (st === "deploying") setStatus("warn", "Deploying B200…");
+        else if (st === "stopping") setStatus("warn", "Stopping GPU…");
+        else if (st === "stopped") setStatus("", "Idle · GPU Off");
+      });
+    }
+
+    (async () => {
+      if (invoke && pythonInput.value.trim()) {
+        await invoke("set_settings", {
+          pythonOverride: pythonInput.value.trim(),
+          autoStop: autoStopChk.checked,
+        });
+      }
+      await refreshEnv();
+    })();
+  </script>
+</body>
+</html>

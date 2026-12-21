@@ -1,0 +1,15 @@
+{
+  "name": "loxi-edit-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Loxi-Edit Realtime Character Swap Desktop App (Modal B200 + OBS Preview)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:mac-universal": "tauri build --target universal-apple-darwin"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}
