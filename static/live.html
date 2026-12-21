@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Loxi-Edit Studio</title>
+  <title>Miloxi</title>
   <style>
     :root {
       --bg: #0c0d10;
@@ -491,7 +491,7 @@
 </head>
 <body>
   <header class="standalone-header">
-    <h1>Loxi-Edit Studio</h1>
+    <h1>Miloxi</h1>
     <div class="header-right">
       <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Checking B200…</span></span>
       <a href="/">Clip Swapper (Gradio)</a>
@@ -603,7 +603,7 @@
             </div>
             <h3 id="obsHeadline">No duplicate preview — max performance</h3>
             <p id="obsDesc">
-              Upload a reference character and click <strong>Start Live Character Swap</strong>. Your webcam captures silently in the background and frames stream directly into the clean <strong>Loxi-Edit OBS Preview</strong> window (or OBS Browser Source).
+              Upload a reference character and click <strong>Start Live Character Swap</strong>. Your webcam captures silently in the background and frames stream directly into the frameless <strong>Miloxi OBS Preview</strong> window (or OBS Browser Source).
             </p>
           </div>
           <div class="stage-badges">
@@ -618,7 +618,7 @@
             <button id="focusObsBtn">Focus OBS Window</button>
           </div>
           <div class="obs-actions-right">
-            <span style="font-size:11.5px; color:var(--muted);">OBS → Window Capture → <code style="font-family:var(--font-mono); color:var(--text-secondary);">Loxi-Edit OBS Preview</code></span>
+            <span style="font-size:11.5px; color:var(--muted);">OBS → Window Capture → <code style="font-family:var(--font-mono); color:var(--text-secondary);">Miloxi OBS Preview</code></span>
           </div>
         </div>
       </section>
@@ -1106,7 +1106,7 @@
 
           obsDot.className = "dot ok";
           obsStateLabel.textContent = `Streaming Live to OBS (${w}×${h})`;
-          obsHeadline.textContent = "Sending frames to Loxi-Edit OBS Preview";
+          obsHeadline.textContent = "Sending frames to Miloxi OBS Preview";
           obsDesc.textContent = "Zero duplicate local canvas rendering active. Toggle 'Monitor output here' above if you want a local peek.";
 
           // Only decode ImageBitmaps locally when local monitor or recording is active!

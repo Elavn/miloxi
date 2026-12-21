@@ -1,12 +1,12 @@
 [package]
-name = "loxi-edit-desktop"
+name = "miloxi-desktop"
 version = "0.1.0"
-description = "Loxi-Edit Realtime Character Swap Studio (Modal B200)"
-authors = ["Loxi-Edit Studio"]
+description = "Miloxi — Realtime Character Swap Studio (Modal B200)"
+authors = ["Elavn"]
 edition = "2021"
 
 [lib]
-name = "loxi_edit_desktop_lib"
+name = "miloxi_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

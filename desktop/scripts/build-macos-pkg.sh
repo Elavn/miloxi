@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build self-contained LoxiEdit Universal macOS .app + Apple .pkg installer
+# Build self-contained Miloxi Universal macOS .app + Apple .pkg installer
 # Requires macOS with Xcode Command Line Tools, Rust (aarch64 + x86_64 targets), and Node.js
 set -euo pipefail
 
@@ -19,21 +19,21 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 echo "=== 3. Building Universal macOS .app bundle ==="
 npx tauri build --target universal-apple-darwin --bundles app,dmg
 
-APP_PATH="$DESKTOP_DIR/src-tauri/target/universal-apple-darwin/release/bundle/macos/LoxiEdit.app"
+APP_PATH="$DESKTOP_DIR/src-tauri/target/universal-apple-darwin/release/bundle/macos/Miloxi.app"
 if [ ! -d "$APP_PATH" ]; then
   echo "ERROR: Expected app bundle not found at $APP_PATH"
   exit 1
 fi
 
 echo "=== 4. Packaging Apple .pkg installer via pkgbuild + productbuild ==="
-COMPONENT_PKG="$OUT_DIR/LoxiEdit-component.pkg"
-FINAL_PKG="$OUT_DIR/LoxiEdit-Universal.pkg"
+COMPONENT_PKG="$OUT_DIR/Miloxi-component.pkg"
+FINAL_PKG="$OUT_DIR/Miloxi-Universal.pkg"
 rm -f "$COMPONENT_PKG" "$FINAL_PKG"
 
 pkgbuild \
   --component "$APP_PATH" \
   --install-location "/Applications" \
-  --identifier "com.loxiedit.studio" \
+  --identifier "com.elavn.miloxi" \
   --version "0.1.0" \
   "$COMPONENT_PKG"
 

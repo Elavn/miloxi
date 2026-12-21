@@ -1,8 +1,8 @@
 {
-  "name": "loxi-edit-desktop",
+  "name": "miloxi-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Loxi-Edit Realtime Character Swap Desktop App (Modal B200 + OBS Preview)",
+  "description": "Miloxi — Realtime Character Swap Studio (Modal B200 + OBS Preview)",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

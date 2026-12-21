@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Loxi-Edit Studio</title>
+  <title>Miloxi</title>
   <style>
     :root {
       --bg: #0c0d10;
@@ -327,8 +327,8 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">L</span>
-        <span class="brand-title">Loxi-Edit</span>
+        <span class="brand-mark">M</span>
+        <span class="brand-title">Miloxi</span>
         <span class="status-pill">
           <span id="statusDot" class="dot"></span>
           <span id="statusText">Idle · GPU Off</span>
@@ -337,7 +337,7 @@
 
       <div class="controls">
         <button id="spinBtn" class="primary">Spin Up B200</button>
-        <button id="obsBtn" title="Focus or open the clean Loxi-Edit OBS Preview window">OBS Window</button>
+        <button id="obsBtn" title="Focus or open the frameless Miloxi OBS Preview window">OBS Window</button>
         <button id="gradioBtn" disabled title="Switch between Live Studio and Gradio Clip Swapper">Clip Mode</button>
         <button id="logsBtn">Logs</button>
         <button id="settingsBtn">Settings</button>
@@ -364,7 +364,7 @@
 
       <div id="splash" class="splash">
         <div class="splash-card">
-          <h1>Loxi-Edit Studio</h1>
+          <h1>Miloxi</h1>
           <p id="splashMsg">
             Real-time character replacement on Modal NVIDIA B200. Deploys silently in the background with no terminal windows — upload your character, click Start, and capture cleanly in OBS.
           </p>
@@ -543,7 +543,7 @@
 
     async function refreshEnv() {
       if (!invoke) {
-        setStatus("err", "Run inside LoxiEdit desktop app");
+        setStatus("err", "Run inside Miloxi desktop app");
         return;
       }
       try {

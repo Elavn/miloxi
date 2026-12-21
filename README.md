@@ -1,6 +1,6 @@
-# Loxi-Edit Realtime Character Swap (Modal B200 + Tauri Desktop + OBS Preview)
+# Miloxi — Realtime Character Swap Studio (Modal B200 + Tauri + OBS)
 
-A real-time reference-guided character replacement tool powered by [Soul-AILab/Loxi-Edit](https://github.com/Soul-AILab/Loxi-Edit), hosted on **Modal NVIDIA B200 GPUs** with a self-contained **Tauri v2 desktop app** (macOS Apple `.pkg` & Windows `.exe`/`.msi`) and a dedicated **OBS Window Capture** preview window.
+**Miloxi** is a real-time reference-guided character replacement desktop studio powered by [Soul-AILab/Loxi-Edit](https://github.com/Soul-AILab/Loxi-Edit), hosted on **Modal NVIDIA B200 GPUs** with a self-contained **Tauri v2 desktop app** (macOS Apple `.pkg` / `.app` & Windows `.exe`/`.msi`) and a frameless **OBS Window Capture** preview window.
 
 ---
 
@@ -20,10 +20,10 @@ A real-time reference-guided character replacement tool powered by [Soul-AILab/L
 - **Zero-Terminal Desktop App (`desktop/`):**
   - Click **Spin Up Modal B200** to run `modal deploy modal_app.py` silently in the background (no terminal pop-ups; collapsible **Logs** drawer inside the app if you want to inspect output).
   - Click **Force Stop Modal GPU** anytime (or close the app with **Auto-stop** enabled) to immediately run `modal app stop --yes` against every active `loxi-edit-h100` app and terminate B200 billing on the exact second.
-- **Dedicated OBS Window Capture Preview:**
-  - Click **OBS Preview Window** to open a separate native OS window titled **`Loxi-Edit OBS Preview`**.
-  - Pure edge-to-edge black full-bleed canvas with auto-hiding Fit/Mirror controls, fed locally over zero-bandwidth `BroadcastChannel` IPC (no extra upload/download or GPU cost).
-  - Bonus: `/preview` (`https://<your-app>.modal.run/preview`) also works as a direct **OBS Browser Source**.
+- **Frameless OBS Window Capture Preview:**
+  - Clicking **Start Live Character Swap** automatically opens a frameless, zero-chrome native window titled **`Miloxi OBS Preview`** unfocused in the background.
+  - Pure edge-to-edge video pixels (zero titlebar, zero borders, zero overlays), fed locally over zero-bandwidth `BroadcastChannel` IPC (no extra upload/download or GPU cost).
+  - Bonus: `/preview` (`https://<your-app>.modal.run/preview`) also works as a zero-window **OBS Browser Source**.
 - **Self-Contained macOS `.pkg` & Windows Installers:**
   - Bundles `modal_app.py`, `loxi_engine.py`, `ui.py`, `static/`, and `scripts/` inside Tauri app resources.
   - Includes macOS `Info.plist` (`NSCameraUsageDescription` + `NSMicrophoneUsageDescription`) for `WKWebView` webcam access.
@@ -56,22 +56,22 @@ python -m venv $HOME\.loxi-edit\venv
 ## Building the Apple `.pkg` Installer & Windows Installer
 
 ### Option 1: Automated Build via GitHub Actions (Recommended from Windows)
-Push this repository to GitHub and trigger **Actions → Build Loxi-Edit Desktop (macOS .pkg & Windows) → Run workflow** (or push a tag like `v0.1.0`). Download:
-- **`LoxiEdit-Universal.pkg`** (Universal Apple Silicon + Intel macOS installer)
-- **`LoxiEdit-Windows-x64`** (`.exe` / `.msi`)
+Trigger **Actions → Build Miloxi Desktop (macOS .pkg & Windows) → Run workflow** (or push a tag like `v0.1.0`). Download:
+- **`Miloxi-Universal.pkg`** (Universal Apple Silicon + Intel macOS installer)
+- **`Miloxi-Windows-x64`** (`.exe` / `.msi`)
 
 ### Option 2: Build Locally on a Mac
 ```bash
 chmod +x desktop/scripts/build-macos-pkg.sh
 ./desktop/scripts/build-macos-pkg.sh
-# Output: desktop/dist-pkg/LoxiEdit-Universal.pkg
+# Output: desktop/dist-pkg/Miloxi-Universal.pkg
 ```
 To sign the `.pkg` for Gatekeeper distribution, export `APPLE_INSTALLER_SIGN_IDENTITY="Developer ID Installer: Your Name (TEAMID)"` before running the script.
 
 ---
 
 ## Using OBS Window Capture
-1. In **Loxi-Edit Studio**, click **Spin Up Modal B200** and start your live webcam stream.
-2. Click **OBS Preview Window** in the top bar — a clean separate window titled **`Loxi-Edit OBS Preview`** opens.
-3. In **OBS Studio**: **Sources → `+` → Window Capture → select `Loxi-Edit OBS Preview`**.
-4. When done streaming, click **Force Stop Modal GPU** (or close Loxi-Edit Studio with **Auto-stop** checked) to immediately halt Modal B200 billing.
+1. Open **Miloxi**, click **Spin Up B200**, upload a half-body white-background reference character, and hold **both hands visible in frame** when clicking **Start Live Character Swap**.
+2. **`Miloxi OBS Preview`** launches automatically in the background (frameless, pure video).
+3. In **OBS Studio**: **Sources → `+` → Window Capture → select `Miloxi OBS Preview`**.
+4. When done streaming, click **Force Stop GPU** (or close Miloxi with **Auto-stop** checked) to immediately halt Modal B200 billing.

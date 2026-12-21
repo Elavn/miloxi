@@ -372,7 +372,7 @@ fn open_obs_preview(
     }
 
     WebviewWindowBuilder::new(&app, "obs-preview", WebviewUrl::App("preview.html".into()))
-        .title("Loxi-Edit OBS Preview")
+        .title("Miloxi OBS Preview")
         .inner_size(w, h)
         .decorations(false)
         .resizable(true)

@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Loxi-Edit needs webcam access to stream your live driving performance to Modal GPUs.</string>
+  <string>Miloxi needs webcam access to stream your live driving performance to Modal GPUs.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Loxi-Edit optionally uses microphone access when recording clips with audio.</string>
+  <string>Miloxi optionally uses microphone access when recording clips with audio.</string>
 </dict>
 </plist>
