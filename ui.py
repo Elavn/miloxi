@@ -18,6 +18,7 @@ import cv2
 import gradio as gr
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from PIL import Image
 
@@ -337,6 +338,13 @@ def build_gradio_blocks(engine: Any) -> gr.Blocks:
 def create_asgi_app(engine: Any) -> FastAPI:
     """Build the FastAPI ASGI app with REST API, Binary WebSocket Studio, and Gradio at `/`."""
     web_app = FastAPI(title="Loxi-Edit Modal B200")
+    web_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     preview_clients: set[WebSocket] = set()
 
     async def _broadcast_preview(packet: bytes) -> None:

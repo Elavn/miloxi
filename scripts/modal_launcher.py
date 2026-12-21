@@ -22,7 +22,7 @@ APP_NAME = "loxi-edit-h100"
 STATE_DIR = Path.home() / ".loxi-edit"
 SESSION_FILE = STATE_DIR / "session.json"
 
-URL_RE = re.compile(r"https://[a-zA-Z0-9._-]+--[a-zA-Z0-9._-]+\.modal\.run")
+URL_RE = re.compile(r"https://[a-zA-Z0-9._-]+\.modal\.run")
 APP_ID_RE = re.compile(r"\b(ap-[a-zA-Z0-9]{22})\b")
 
 
@@ -38,10 +38,20 @@ def resolve_deployed_url() -> str | None:
     try:
         import modal
 
-        cls = modal.Cls.from_name(APP_NAME, "LoxiEditService")
-        url = cls().web.get_web_url()
-        if url:
-            return str(url).rstrip("/")
+        try:
+            cls = modal.Cls.from_name(APP_NAME, "LoxiEditService")
+            url = cls().web.get_web_url()
+            if url:
+                return str(url).rstrip("/")
+        except Exception:
+            pass
+        try:
+            fn = modal.Function.from_name(APP_NAME, "LoxiEditService.web")
+            url = fn.get_web_url()
+            if url:
+                return str(url).rstrip("/")
+        except Exception:
+            pass
     except Exception as exc:
         print(f"[launcher] Could not query web URL via Modal SDK: {exc}", flush=True)
     return None

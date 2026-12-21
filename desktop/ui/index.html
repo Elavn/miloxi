@@ -400,6 +400,7 @@
 
           <div class="action-row">
             <button id="splashSpinBtn" class="primary">Spin Up Modal B200</button>
+            <button id="openNowBtn" class="primary" style="display:none;">Open Studio Now</button>
             <button id="splashObsBtn">Open OBS Preview Window</button>
             <button id="refreshBtn">Refresh Status</button>
           </div>
@@ -432,6 +433,7 @@
     const statusText = document.getElementById("statusText");
     const spinBtn = document.getElementById("spinBtn");
     const splashSpinBtn = document.getElementById("splashSpinBtn");
+    const openNowBtn = document.getElementById("openNowBtn");
     const stopBtn = document.getElementById("stopBtn");
     const obsBtn = document.getElementById("obsBtn");
     const splashObsBtn = document.getElementById("splashObsBtn");
@@ -519,21 +521,42 @@
 
     async function waitForHealthAndOpen(baseUrl) {
       clearInterval(healthPollTimer);
+      activeUrl = baseUrl.replace(/\/+$/, "");
+      openNowBtn.style.display = "inline-block";
       setStatus("warn", "Warming B200 (~35–60s cached)…");
-      splashMsg.textContent = `Deployed at ${baseUrl}. Warming NVIDIA B200 container — open Logs to watch progress…`;
+      splashMsg.textContent = `Deployed at ${activeUrl}. Warming NVIDIA B200 container — Studio will open automatically once ready (or click Open Studio Now).`;
+      appendLog(`[desktop] Polling health at ${activeUrl}/api/health ...`);
 
+      let loggedCorsHint = false;
       const checkOnce = async () => {
         try {
-          const r = await fetch(`${baseUrl}/api/health`, { cache: "no-store" });
+          const r = await fetch(`${activeUrl}/api/health`, { cache: "no-store" });
           if (r.ok) {
             const data = await r.json();
             clearInterval(healthPollTimer);
             healthPollTimer = null;
+            openNowBtn.style.display = "none";
             setStatus("ok", `LIVE · ${data.gpu || "NVIDIA B200"}`);
-            showStudio(baseUrl);
+            showStudio(activeUrl);
             return true;
           }
-        } catch {}
+        } catch (err) {
+          // Fallback: if CORS blocks reading JSON, a `no-cors` probe still confirms the endpoint is up
+          try {
+            await fetch(`${activeUrl}/api/health`, { mode: "no-cors", cache: "no-store" });
+            clearInterval(healthPollTimer);
+            healthPollTimer = null;
+            openNowBtn.style.display = "none";
+            setStatus("ok", "LIVE · NVIDIA B200");
+            showStudio(activeUrl);
+            return true;
+          } catch (err2) {
+            if (!loggedCorsHint) {
+              appendLog(`[desktop] Waiting for B200 container to respond (${err2.message || err.message})...`);
+              loggedCorsHint = true;
+            }
+          }
+        }
         return false;
       };
 
@@ -639,6 +662,15 @@
 
     spinBtn.addEventListener("click", spinUp);
     splashSpinBtn.addEventListener("click", spinUp);
+    openNowBtn.addEventListener("click", () => {
+      if (activeUrl) {
+        clearInterval(healthPollTimer);
+        healthPollTimer = null;
+        openNowBtn.style.display = "none";
+        setStatus("ok", "LIVE · NVIDIA B200");
+        showStudio(activeUrl);
+      }
+    });
     stopBtn.addEventListener("click", forceStop);
     obsBtn.addEventListener("click", () => openObsPreview(false));
     splashObsBtn.addEventListener("click", () => openObsPreview(false));
