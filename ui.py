@@ -128,10 +128,13 @@ def build_gradio_blocks(engine: Any) -> gr.Blocks:
     """Create the Gradio Blocks testing & browser recording UI."""
 
     preset_choices = [
-        "768x576 (High Quality 4:3)",
-        "640x480 (Balanced 4:3)",
-        "512x384 (Fast Real-Time 4:3)",
-        "832x480 (Widescreen 16:9)",
+        "832x480 (16:9 Widescreen · Default)",
+        "768x432 (16:9 Fast Real-Time)",
+        "1024x576 (16:9 HD)",
+        "640x368 (16:9 Max FPS)",
+        "768x576 (4:3 High Quality)",
+        "640x480 (4:3 Balanced)",
+        "512x384 (4:3 Fast)",
     ]
     default_key = f"{engine.width}x{engine.height}"
     default_preset = next(
@@ -472,9 +475,9 @@ def create_asgi_app(engine: Any) -> FastAPI:
             req_h = int(init_msg.get("height", engine.height))
             req_compile = bool(init_msg.get("compile_steady", engine.compile_steady))
 
-            if req_w % 16 != 0 or req_h % 16 != 0 or req_w < 256 or req_h < 256 or req_w > 1024 or req_h > 1024:
+            if req_w % 16 != 0 or req_h % 16 != 0 or req_w < 256 or req_h < 256 or req_w > 1280 or req_h > 1024:
                 await websocket.send_json(
-                    {"type": "error", "message": f"Invalid resolution {req_w}x{req_h} (must be mod-16 in [256, 1024])."}
+                    {"type": "error", "message": f"Invalid resolution {req_w}x{req_h} (must be mod-16, width<=1280, height<=1024)."}
                 )
                 await websocket.close()
                 return

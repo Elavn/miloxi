@@ -27,12 +27,12 @@ COMPILE_CACHE_DIR = "/vol/cache"
 LOXI_REPO_DIR = "/opt/loxi-edit"
 HF_REPO_ID = "Soul-AILab/Loxi-Edit"
 
-# Default full-quality 4:3 resolution on B200 (presets 768x576, 640x480, 512x384, 832x480 switchable live)
-DEFAULT_WIDTH = int(os.environ.get("LOXI_WIDTH", "768"))
-DEFAULT_HEIGHT = int(os.environ.get("LOXI_HEIGHT", "576"))
+# Default 16:9 widescreen resolution on B200 (all 16:9 & 4:3 presets switchable live)
+DEFAULT_WIDTH = int(os.environ.get("LOXI_WIDTH", "832"))
+DEFAULT_HEIGHT = int(os.environ.get("LOXI_HEIGHT", "480"))
 ENABLE_COMPILE_STEADY = os.environ.get("LOXI_COMPILE_STEADY", "1") == "1"
 ENABLE_WARMUP = os.environ.get("LOXI_WARMUP", "1") == "1"
-WARMUP_PRESETS = os.environ.get("LOXI_WARMUP_PRESETS", "640x480,768x576")
+WARMUP_PRESETS = os.environ.get("LOXI_WARMUP_PRESETS", "768x432,832x480")
 
 LOCAL_ROOT = Path(__file__).resolve().parent
 

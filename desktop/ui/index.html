@@ -485,7 +485,7 @@
       } else if (data.type === "loxi-open-obs" && invoke) {
         try {
           await invoke("open_obs_preview", {
-            width: data.width || 640,
+            width: data.width || 832,
             height: data.height || 480,
             background: Boolean(data.background),
           });
@@ -654,7 +654,7 @@
     async function openObsPreview(background = false) {
       if (!invoke) return;
       try {
-        await invoke("open_obs_preview", { width: 640, height: 480, background });
+        await invoke("open_obs_preview", { width: 832, height: 480, background });
       } catch (err) {
         appendLog(`[error] Could not open OBS Preview: ${err}`);
       }

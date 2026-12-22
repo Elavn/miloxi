@@ -350,7 +350,7 @@
     .obs-stage {
       position: relative;
       width: 100%;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 16 / 9;
       background: #08090c;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -525,10 +525,12 @@
         <div class="field-full">
           <label class="field" for="resSelect">Resolution</label>
           <select id="resSelect">
-            <option value="640x480" selected>640×480 — Balanced Real-Time (4:3 · ~19 FPS)</option>
-            <option value="768x576">768×576 — High Quality (4:3 · ~13 FPS)</option>
-            <option value="512x384">512×384 — Max FPS (4:3)</option>
-            <option value="832x480">832×480 — Widescreen (16:9)</option>
+            <option value="832x480" selected>832×480 — 16:9 Widescreen (Balanced · B200)</option>
+            <option value="768x432">768×432 — 16:9 Exact (Fast Real-Time)</option>
+            <option value="1024x576">1024×576 — 16:9 HD (Sharpest Detail)</option>
+            <option value="640x368">640×368 — 16:9 Max FPS</option>
+            <option value="640x480">640×480 — 4:3 Standard</option>
+            <option value="768x576">768×576 — 4:3 High Quality</option>
           </select>
         </div>
 
@@ -595,7 +597,7 @@
         </div>
 
         <div id="obsStage" class="obs-stage">
-          <canvas id="outputCanvas" width="640" height="480"></canvas>
+          <canvas id="outputCanvas" width="832" height="480"></canvas>
           <div class="obs-placeholder">
             <div class="obs-badge-lg">
               <span id="obsDot" class="dot"></span>
@@ -639,7 +641,7 @@
 
   <!-- Hidden offscreen webcam & capture elements (no visual webcam preview clutter) -->
   <video id="webcamVideo" autoplay playsinline muted style="display:none;"></video>
-  <canvas id="captureCanvas" width="640" height="480" style="display:none;"></canvas>
+  <canvas id="captureCanvas" width="832" height="480" style="display:none;"></canvas>
 
   <script>
     const isEmbedded = window.parent && window.parent !== window;
@@ -694,7 +696,7 @@
       focusObsBtn.textContent = "Open Pop-out OBS Window";
     }
 
-    let targetW = 640;
+    let targetW = 832;
     let targetH = 480;
     let refDataUrl = null;
     let mediaStream = null;
@@ -732,6 +734,7 @@
       outputCanvas.height = h;
       captureCanvas.width = w;
       captureCanvas.height = h;
+      obsStage.style.aspectRatio = `${w} / ${h}`;
     }
 
     resSelect.addEventListener("change", () => {
@@ -833,7 +836,7 @@
       if (mediaStream) return true;
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 768 }, height: { ideal: 576 }, frameRate: { ideal: 24 } },
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 24 } },
           audio: false,
         });
         webcamVideo.srcObject = mediaStream;

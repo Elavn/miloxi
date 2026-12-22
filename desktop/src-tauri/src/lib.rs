@@ -359,10 +359,11 @@ fn open_obs_preview(
     background: Option<bool>,
 ) -> Result<(), String> {
     let keep_in_background = background.unwrap_or(false);
-    let w = width.unwrap_or(768.0).clamp(320.0, 1920.0);
-    let h = height.unwrap_or(576.0).clamp(240.0, 1080.0);
+    let w = width.unwrap_or(832.0).clamp(320.0, 1920.0);
+    let h = height.unwrap_or(480.0).clamp(180.0, 1080.0);
 
     if let Some(existing) = app.get_webview_window("obs-preview") {
+        let _ = existing.set_size(tauri::LogicalSize::new(w, h));
         let _ = existing.unminimize();
         let _ = existing.show();
         if !keep_in_background {
