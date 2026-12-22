@@ -523,6 +523,13 @@
 
       <div class="field-grid">
         <div class="field-full">
+          <label class="field" for="cameraSelect">Camera Source</label>
+          <select id="cameraSelect">
+            <option value="">Auto (Real Webcam — Skips OBS Virtual Camera)</option>
+          </select>
+        </div>
+
+        <div class="field-full">
           <label class="field" for="resSelect">Resolution</label>
           <select id="resSelect">
             <option value="832x480" selected>832×480 — 16:9 Widescreen (Balanced · B200)</option>
@@ -650,6 +657,7 @@
     const dropzone = document.getElementById("dropzone");
     const refInput = document.getElementById("refInput");
     const refMeta = document.getElementById("refMeta");
+    const cameraSelect = document.getElementById("cameraSelect");
     const resSelect = document.getElementById("resSelect");
     const pipelineSelect = document.getElementById("pipelineSelect");
     const compileToggle = document.getElementById("compileToggle");
@@ -778,6 +786,7 @@
       streamBtn.disabled = !refDataUrl;
       streamBtn.textContent = streaming ? "Stop Live Character Swap" : "Start Live Character Swap";
       streamBtn.className = streaming ? "danger" : "primary";
+      cameraSelect.disabled = streaming;
       resSelect.disabled = streaming;
       compileToggle.disabled = streaming;
       recordBtn.disabled = !streaming;
@@ -832,13 +841,90 @@
     }
     checkHealth();
 
+    const VIRTUAL_CAM_RE = /obs|virtual|snap camera|loom|mmhmm|camtwist|manycam/i;
+
+    async function refreshCameras(preferredId) {
+      if (!navigator.mediaDevices?.enumerateDevices) return [];
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === "videoinput");
+      if (!cams.length) return [];
+
+      // Sort real physical cameras ahead of virtual cameras (e.g. OBS Virtual Camera)
+      const sorted = [...cams].sort((a, b) => {
+        const av = VIRTUAL_CAM_RE.test(a.label || "") ? 1 : 0;
+        const bv = VIRTUAL_CAM_RE.test(b.label || "") ? 1 : 0;
+        return av - bv;
+      });
+
+      const savedId = preferredId ?? cameraSelect.value ?? localStorage.getItem("miloxi_camera_id") ?? "";
+      cameraSelect.innerHTML = "";
+      for (const cam of sorted) {
+        const opt = document.createElement("option");
+        opt.value = cam.deviceId;
+        const isVirt = VIRTUAL_CAM_RE.test(cam.label || "");
+        opt.textContent = cam.label ? (isVirt ? `${cam.label} (Virtual)` : cam.label) : `Camera ${cameraSelect.length + 1}`;
+        cameraSelect.appendChild(opt);
+      }
+
+      if (savedId && sorted.some((c) => c.deviceId === savedId)) {
+        cameraSelect.value = savedId;
+      } else {
+        const firstReal = sorted.find((c) => !VIRTUAL_CAM_RE.test(c.label || "")) || sorted[0];
+        if (firstReal) cameraSelect.value = firstReal.deviceId;
+      }
+      return sorted;
+    }
+
+    cameraSelect.addEventListener("change", () => {
+      if (cameraSelect.value) localStorage.setItem("miloxi_camera_id", cameraSelect.value);
+      releaseWebcam();
+    });
+
+    if (navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener("devicechange", () => refreshCameras());
+    }
+    refreshCameras();
+
     async function ensureWebcam() {
       if (mediaStream) return true;
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 24 } },
+        await refreshCameras();
+        const chosenId = cameraSelect.value;
+        const buildConstraints = (deviceId) => ({
+          video: {
+            ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            aspectRatio: { ideal: 16 / 9 },
+            frameRate: { ideal: 24 },
+          },
           audio: false,
         });
+
+        let stream = await navigator.mediaDevices.getUserMedia(buildConstraints(chosenId));
+
+        // After permission grant, labels become visible — if macOS/browser defaulted to
+        // OBS Virtual Camera on first run, immediately switch to the first physical webcam.
+        const trackLabel = stream.getVideoTracks()[0]?.label || "";
+        const cams = await refreshCameras(chosenId || undefined);
+        if (!chosenId && VIRTUAL_CAM_RE.test(trackLabel)) {
+          const realCam = cams.find((c) => !VIRTUAL_CAM_RE.test(c.label || ""));
+          if (realCam && realCam.deviceId) {
+            stream.getTracks().forEach((t) => t.stop());
+            cameraSelect.value = realCam.deviceId;
+            localStorage.setItem("miloxi_camera_id", realCam.deviceId);
+            stream = await navigator.mediaDevices.getUserMedia(buildConstraints(realCam.deviceId));
+            log(`Switched from ${trackLabel} to physical camera: ${realCam.label}`);
+          }
+        } else {
+          const activeId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+          if (activeId && cams.some((c) => c.deviceId === activeId)) {
+            cameraSelect.value = activeId;
+            localStorage.setItem("miloxi_camera_id", activeId);
+          }
+        }
+
+        mediaStream = stream;
         webcamVideo.srcObject = mediaStream;
         await webcamVideo.play();
         return true;
