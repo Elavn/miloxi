@@ -532,12 +532,12 @@
         <div class="field-full">
           <label class="field" for="resSelect">Resolution</label>
           <select id="resSelect">
-            <option value="832x480" selected>832×480 — 16:9 Widescreen (Balanced · B200)</option>
-            <option value="768x432">768×432 — 16:9 Exact (Fast Real-Time)</option>
-            <option value="1024x576">1024×576 — 16:9 HD (Sharpest Detail)</option>
+            <option value="768x432" selected>768×432 — 16:9 Exact (Fast Real-Time · B200)</option>
+            <option value="832x480">832×480 — 16:9 Widescreen (Higher Detail)</option>
             <option value="640x368">640×368 — 16:9 Max FPS</option>
-            <option value="640x480">640×480 — 4:3 Standard</option>
-            <option value="768x576">768×576 — 4:3 High Quality</option>
+            <option value="1024x576">1024×576 — 16:9 HD (Sharpest)</option>
+            <option value="640x480">640×480 — 4:3 Standard (~19 FPS)</option>
+            <option value="768x576">768×576 — 4:3 High Quality (~13 FPS)</option>
           </select>
         </div>
 
@@ -557,8 +557,8 @@
         </div>
 
         <div class="field-full">
-          <label class="field" for="qualRange">Stream JPEG Quality: <span id="qualVal" style="color:var(--text);">80</span>%</label>
-          <input type="range" id="qualRange" min="50" max="95" value="80" step="5" />
+          <label class="field" for="qualRange">Output Visual Quality (WebP): <span id="qualVal" style="color:var(--text);">78</span>%</label>
+          <input type="range" id="qualRange" min="50" max="95" value="78" step="2" />
         </div>
 
         <div class="field-full">
@@ -571,6 +571,10 @@
         <label class="toggle-row">
           <span>Steady-state compiled DiT (chunk 6+)</span>
           <input type="checkbox" id="compileToggle" checked />
+        </label>
+        <label class="toggle-row" title="Uploads driving frames at half-res + 55% JPEG (~6x less upload bandwidth); output stays full resolution">
+          <span>Turbo uplink (fast driving input · crisp output)</span>
+          <input type="checkbox" id="turboUplinkToggle" checked />
         </label>
         <label class="toggle-row">
           <span>Auto-open OBS Preview window on start</span>
@@ -661,6 +665,7 @@
     const resSelect = document.getElementById("resSelect");
     const pipelineSelect = document.getElementById("pipelineSelect");
     const compileToggle = document.getElementById("compileToggle");
+    const turboUplinkToggle = document.getElementById("turboUplinkToggle");
     const autoObsToggle = document.getElementById("autoObsToggle");
     const mirrorToggle = document.getElementById("mirrorToggle");
     const localPeekToggle = document.getElementById("localPeekToggle");
@@ -704,8 +709,8 @@
       focusObsBtn.textContent = "Open Pop-out OBS Window";
     }
 
-    let targetW = 832;
-    let targetH = 480;
+    let targetW = 768;
+    let targetH = 432;
     let refDataUrl = null;
     let mediaStream = null;
     let ws = null;
@@ -740,10 +745,16 @@
       targetH = h;
       outputCanvas.width = w;
       outputCanvas.height = h;
-      captureCanvas.width = w;
-      captureCanvas.height = h;
+      const capScale = turboUplinkToggle && turboUplinkToggle.checked ? 0.5 : 1.0;
+      captureCanvas.width = Math.max(128, Math.round(w * capScale));
+      captureCanvas.height = Math.max(128, Math.round(h * capScale));
       obsStage.style.aspectRatio = `${w} / ${h}`;
     }
+
+    turboUplinkToggle.addEventListener("change", () => {
+      const { w, h } = parseSelectedRes();
+      applyCanvasSize(w, h);
+    });
 
     resSelect.addEventListener("change", () => {
       const { w, h } = parseSelectedRes();
@@ -947,9 +958,11 @@
         const vw = webcamVideo.videoWidth;
         const vh = webcamVideo.videoHeight;
         if (!vw || !vh) { resolve(null); return; }
-        const scale = Math.max(targetW / vw, targetH / vh);
-        const sw = targetW / scale;
-        const sh = targetH / scale;
+        const cw = captureCanvas.width;
+        const ch = captureCanvas.height;
+        const scale = Math.max(cw / vw, ch / vh);
+        const sw = cw / scale;
+        const sh = ch / scale;
         captureCtx.drawImage(
           webcamVideo,
           (vw - sw) / 2,
@@ -958,15 +971,16 @@
           sh,
           0,
           0,
-          targetW,
-          targetH
+          cw,
+          ch
         );
-        const q = parseInt(qualRange.value, 10) / 100.0;
+        // Driving webcam frames only convey motion/pose — 55% JPEG cuts uplink size ~3-6x
+        const uploadQ = turboUplinkToggle.checked ? 0.55 : 0.68;
         captureCanvas.toBlob(async (blob) => {
           if (!blob) { resolve(null); return; }
           const buf = await blob.arrayBuffer();
           resolve(new Uint8Array(buf));
-        }, "image/jpeg", q);
+        }, "image/jpeg", uploadQ);
       });
     }
 
@@ -998,12 +1012,13 @@
       const gpuFps = view.getFloat32(20, true);
       const flags = view.getUint8(24);
       const numFrames = view.getUint16(25, true);
+      const mime = (flags & 2) ? "image/webp" : "image/jpeg";
       let off = 27;
       const blobs = [];
       for (let i = 0; i < numFrames; i++) {
         const flen = view.getUint32(off, true);
         off += 4;
-        blobs.push(new Blob([new Uint8Array(arrayBuffer, off, flen)], { type: "image/jpeg" }));
+        blobs.push(new Blob([new Uint8Array(arrayBuffer, off, flen)], { type: mime }));
         off += flen;
       }
       return {
@@ -1165,7 +1180,8 @@
           height: h,
           compile_steady: compileToggle.checked,
           seed: parseInt(document.getElementById("seedInput").value, 10) || 43,
-          jpeg_quality: parseInt(qualRange.value, 10) || 80,
+          output_quality: parseInt(qualRange.value, 10) || 78,
+          output_format: "webp",
         }));
       };
 

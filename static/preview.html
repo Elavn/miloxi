@@ -32,13 +32,15 @@
     function unpack(buf) {
       const view = new DataView(buf);
       const totalMs = view.getFloat32(4, true);
+      const flags = view.getUint8(24);
       const n = view.getUint16(25, true);
+      const mime = (flags & 2) ? "image/webp" : "image/jpeg";
       let off = 27;
       const blobs = [];
       for (let i = 0; i < n; i++) {
         const len = view.getUint32(off, true);
         off += 4;
-        blobs.push(new Blob([new Uint8Array(buf, off, len)], { type: "image/jpeg" }));
+        blobs.push(new Blob([new Uint8Array(buf, off, len)], { type: mime }));
         off += len;
       }
       return { totalMs, blobs };

@@ -56,11 +56,16 @@ def _decode_jpeg_bytes_to_rgb(raw: bytes | memoryview) -> np.ndarray:
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
-def _encode_rgb_to_jpeg_bytes(frame_rgb: np.ndarray, quality: int = 82) -> bytes:
+def _encode_rgb_to_image_bytes(
+    frame_rgb: np.ndarray, quality: int = 80, fmt: str = "jpeg"
+) -> bytes:
     bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
-    ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+    if fmt == "webp":
+        ok, buf = cv2.imencode(".webp", bgr, [int(cv2.IMWRITE_WEBP_QUALITY), int(quality)])
+    else:
+        ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
     if not ok:
-        raise RuntimeError("Failed to encode JPEG frame")
+        raise RuntimeError(f"Failed to encode {fmt} frame")
     return buf.tobytes()
 
 
@@ -86,9 +91,10 @@ def _parse_c2s_binary_chunk(payload: bytes) -> Tuple[int, List[memoryview]]:
 def _pack_s2c_binary_chunk(
     seq_id: int,
     stats: Any,
-    jpeg_blobs: List[bytes],
+    img_blobs: List[bytes],
+    is_webp: bool = False,
 ) -> bytes:
-    flags = 1 if getattr(stats, "used_compiled_dit", False) else 0
+    flags = (1 if getattr(stats, "used_compiled_dit", False) else 0) | (2 if is_webp else 0)
     header = _S2C_HEADER.pack(
         int(seq_id),
         float(stats.total_ms),
@@ -97,10 +103,10 @@ def _pack_s2c_binary_chunk(
         float(stats.decode_ms),
         float(stats.fps),
         flags,
-        len(jpeg_blobs),
+        len(img_blobs),
     )
     parts = [header]
-    for blob in jpeg_blobs:
+    for blob in img_blobs:
         parts.append(_U32.pack(len(blob)))
         parts.append(blob)
     return b"".join(parts)
@@ -115,10 +121,12 @@ async def _decode_batch_parallel(jpeg_slices: List[memoryview | bytes]) -> List[
     return list(await asyncio.gather(*tasks))
 
 
-async def _encode_batch_parallel(frames_rgb: List[np.ndarray], quality: int) -> List[bytes]:
+async def _encode_batch_parallel(
+    frames_rgb: List[np.ndarray], quality: int, fmt: str = "jpeg"
+) -> List[bytes]:
     loop = asyncio.get_running_loop()
     tasks = [
-        loop.run_in_executor(_JPEG_POOL, _encode_rgb_to_jpeg_bytes, frame, quality)
+        loop.run_in_executor(_JPEG_POOL, _encode_rgb_to_image_bytes, frame, quality, fmt)
         for frame in frames_rgb
     ]
     return list(await asyncio.gather(*tasks))
@@ -470,7 +478,8 @@ def create_asgi_app(engine: Any) -> FastAPI:
 
             ref_pil = _decode_b64_image_to_pil(init_msg["image"])
             seed = int(init_msg.get("seed", 43))
-            jpeg_quality = max(40, min(95, int(init_msg.get("jpeg_quality", 82))))
+            jpeg_quality = max(40, min(95, int(init_msg.get("output_quality", init_msg.get("jpeg_quality", 78)))))
+            out_fmt = "webp" if str(init_msg.get("output_format", "jpeg")).lower() == "webp" else "jpeg"
             req_w = int(init_msg.get("width", engine.width))
             req_h = int(init_msg.get("height", engine.height))
             req_compile = bool(init_msg.get("compile_steady", engine.compile_steady))
@@ -559,9 +568,9 @@ def create_asgi_app(engine: Any) -> FastAPI:
                     if item is stop_sentinel:
                         break
                     mode, seq_id, out_frames, stats = item
-                    jpeg_blobs = await _encode_batch_parallel(out_frames, jpeg_quality)
+                    jpeg_blobs = await _encode_batch_parallel(out_frames, jpeg_quality, out_fmt)
                     if mode == "binary":
-                        packet = _pack_s2c_binary_chunk(seq_id, stats, jpeg_blobs)
+                        packet = _pack_s2c_binary_chunk(seq_id, stats, jpeg_blobs, is_webp=(out_fmt == "webp"))
                         await websocket.send_bytes(packet)
                         if preview_clients:
                             asyncio.create_task(_broadcast_preview(packet))

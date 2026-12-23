@@ -379,9 +379,37 @@ class LoxiEditEngine:
     def _frames_to_tensor(self, frames_rgb: List[np.ndarray]) -> "torch.Tensor":
         """Convert list of HxWx3 uint8 RGB frames -> [1, 3, T, H, W] bfloat16 in [-1, 1]."""
         torch = self.torch
-        # Fast path when frames already match target resolution (Live Studio always does)
-        if all(f.shape[0] == self.height and f.shape[1] == self.width for f in frames_rgb):
-            arr = np.stack(frames_rgb, axis=0)
+        F = torch.nn.functional
+        first_h, first_w = frames_rgb[0].shape[:2]
+        same_shape = all(f.shape[0] == first_h and f.shape[1] == first_w for f in frames_rgb)
+
+        if same_shape:
+            arr = np.stack(frames_rgb, axis=0)  # [T, H_in, W_in, 3]
+            t_bchw = (
+                torch.from_numpy(arr)
+                .to(device=self.device, dtype=torch.bfloat16, non_blocking=True)
+                .permute(0, 3, 1, 2)
+            )
+            if first_h != self.height or first_w != self.width:
+                # Aspect-preserving center-crop + GPU bilinear resize (<0.1 ms on B200)
+                src_ar = first_w / first_h
+                dst_ar = self.width / self.height
+                if abs(src_ar - dst_ar) > 0.02:
+                    if src_ar > dst_ar:
+                        crop_w = int(round(first_h * dst_ar))
+                        x0 = max(0, (first_w - crop_w) // 2)
+                        t_bchw = t_bchw[:, :, :, x0 : x0 + crop_w]
+                    else:
+                        crop_h = int(round(first_w / dst_ar))
+                        y0 = max(0, (first_h - crop_h) // 2)
+                        t_bchw = t_bchw[:, :, y0 : y0 + crop_h, :]
+                t_bchw = F.interpolate(
+                    t_bchw,
+                    size=(self.height, self.width),
+                    mode="bilinear",
+                    align_corners=False,
+                )
+            tensor = t_bchw.permute(1, 0, 2, 3).unsqueeze(0).contiguous()
         else:
             processed = [
                 np.asarray(
@@ -393,13 +421,13 @@ class LoxiEditEngine:
                 for f in frames_rgb
             ]
             arr = np.stack(processed, axis=0)
+            tensor = (
+                torch.from_numpy(arr)
+                .to(device=self.device, dtype=torch.bfloat16, non_blocking=True)
+                .permute(3, 0, 1, 2)
+                .unsqueeze(0)
+            )
 
-        tensor = (
-            torch.from_numpy(arr)
-            .to(device=self.device, dtype=torch.bfloat16, non_blocking=True)
-            .permute(3, 0, 1, 2)
-            .unsqueeze(0)
-        )
         tensor = tensor.mul_(2.0 / 255.0).sub_(1.0)
         return tensor
 
