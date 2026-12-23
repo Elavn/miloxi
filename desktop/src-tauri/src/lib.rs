@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -17,6 +17,7 @@ struct AppState {
     auto_stop: AtomicBool,
     python_override: Mutex<Option<String>>,
     stopping: AtomicBool,
+    run_seq: AtomicU64,
 }
 
 impl Default for AppState {
@@ -26,6 +27,7 @@ impl Default for AppState {
             auto_stop: AtomicBool::new(true),
             python_override: Mutex::new(None),
             stopping: AtomicBool::new(false),
+            run_seq: AtomicU64::new(0),
         }
     }
 }
@@ -254,6 +256,7 @@ fn spin_up_modal(
     }
 
     // Stop any previous local log-tailer child cleanly before starting a new deploy
+    let current_seq = state.run_seq.fetch_add(1, Ordering::SeqCst) + 1;
     kill_tracked_child(&state);
 
     let backend_dir = resolve_backend_dir(&app);
@@ -297,13 +300,22 @@ fn spin_up_modal(
         let app_clone = app.clone();
         std::thread::spawn(move || {
             let reader = BufReader::new(out);
+            let mut emitted_ready = false;
             for line in reader.lines().map_while(Result::ok) {
                 if let Some(url) = line.strip_prefix("LOXI_READY_URL=") {
+                    emitted_ready = true;
                     let _ = app_clone.emit("modal-ready", url.trim().to_string());
                 } else if let Some(app_id) = line.strip_prefix("LOXI_APP_ID=") {
                     let _ = app_clone.emit("modal-app-id", app_id.trim().to_string());
                 }
                 let _ = app_clone.emit("modal-log", line);
+            }
+            let st = app_clone.state::<AppState>();
+            if !emitted_ready
+                && st.run_seq.load(Ordering::SeqCst) == current_seq
+                && !st.stopping.load(Ordering::SeqCst)
+            {
+                let _ = app_clone.emit("modal-status", "error");
             }
         });
     }
@@ -330,6 +342,7 @@ async fn force_stop_modal(
     let _ = app.emit("modal-status", "stopping");
     let _ = app.emit("modal-log", "[desktop] Force-stopping Modal GPU app...");
 
+    state.run_seq.fetch_add(1, Ordering::SeqCst);
     kill_tracked_child(&state);
 
     let effective_override = python_override

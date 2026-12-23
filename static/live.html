@@ -475,6 +475,31 @@
       max-width: 100%;
     }
 
+    /* Inline warming/loading banner (visible in both Tauri & browser) */
+    .engine-loading-banner {
+      display: none;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: rgba(110, 127, 243, 0.09);
+      border: 1px solid rgba(110, 127, 243, 0.32);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .engine-loading-banner.visible { display: flex; }
+    .mini-spinner {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2px solid rgba(110, 127, 243, 0.25);
+      border-top-color: var(--accent);
+      animation: live-spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes live-spin { to { transform: rotate(360deg); } }
+    .engine-loading-banner strong { color: var(--text); font-weight: 600; }
+
     #downloadLink {
       display: none;
       text-align: center;
@@ -602,6 +627,11 @@
 
     <!-- RIGHT: OBS Output Destination & Live Telemetry (No Webcam Preview Clutter) -->
     <div class="right-stack">
+      <div id="engineLoadingBanner" class="engine-loading-banner visible" role="status" aria-live="polite">
+        <span class="mini-spinner" aria-hidden="true"></span>
+        <span id="engineLoadingText"><strong>Connecting to NVIDIA B200…</strong> Checking engine readiness.</span>
+      </div>
+
       <section class="obs-card">
         <div class="section-label">
           <span>OBS Output Feed</span>
@@ -690,6 +720,8 @@
     const obsStateLabel = document.getElementById("obsStateLabel");
     const obsHeadline = document.getElementById("obsHeadline");
     const obsDesc = document.getElementById("obsDesc");
+    const engineLoadingBanner = document.getElementById("engineLoadingBanner");
+    const engineLoadingText = document.getElementById("engineLoadingText");
     const compileBadge = document.getElementById("compileBadge");
     const recBadge = document.getElementById("recBadge");
     const logBox = document.getElementById("logBox");
@@ -844,7 +876,7 @@
 
     async function checkHealth() {
       try {
-        const res = await fetch("/api/health");
+        const res = await fetch("/api/health", { cache: "no-store" });
         const data = await res.json();
         const compiled = (data.compiled_resolutions || []).join(", ") || "warming…";
         statusDot.className = data.warmed_up ? "dot ok" : "dot warn";
@@ -852,12 +884,33 @@
           ? `${data.gpu} · Ready`
           : `${data.gpu} · Warming steady-state…`;
         if (gpuMeta) gpuMeta.textContent = `${data.gpu} · compiled: ${compiled}`;
-        if (!data.warmed_up && !streaming) {
-          setTimeout(checkHealth, 4000);
+
+        if (data.warmed_up) {
+          engineLoadingBanner.classList.remove("visible");
+          if (!streaming) {
+            obsDot.className = "dot ok";
+            obsStateLabel.textContent = "Ready to Stream to OBS";
+            log("Ready · hold both hands in frame on start");
+          }
+          if (isEmbedded) {
+            window.parent.postMessage({ type: "loxi-engine-ready", gpu: data.gpu }, "*");
+          }
+        } else {
+          engineLoadingBanner.classList.add("visible");
+          engineLoadingText.innerHTML = `<strong>Warming up ${data.gpu || "NVIDIA B200"} (832×480)…</strong> You can upload your character now — full real-time speed will be ready in a few seconds.`;
+          if (!streaming) {
+            obsDot.className = "dot warn";
+            obsStateLabel.textContent = "Warming NVIDIA B200 Engine…";
+            log("Warming up NVIDIA B200 engine (832×480)…");
+          }
+          setTimeout(checkHealth, 2000);
         }
       } catch {
         statusDot.className = "dot err";
-        statusText.textContent = "Backend unreachable";
+        statusText.textContent = "Connecting to backend…";
+        engineLoadingBanner.classList.add("visible");
+        engineLoadingText.innerHTML = "<strong>Connecting to NVIDIA B200…</strong> Waiting for backend container to respond.";
+        setTimeout(checkHealth, 2500);
       }
     }
     checkHealth();

@@ -253,6 +253,140 @@
     }
     .action-row button { padding: 9px 15px; font-size: 12.5px; }
 
+    /* Full-stage loading state overlay shown until Miloxi is ready to use */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: var(--bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+    .loading-overlay.visible {
+      display: flex;
+    }
+    .loading-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .spinner-ring {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid rgba(110, 127, 243, 0.18);
+      border-top-color: var(--accent);
+      animation: miloxi-spin 0.85s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes miloxi-spin {
+      to { transform: rotate(360deg); }
+    }
+    .loading-title {
+      margin: 0 0 6px;
+      font-size: 16.5px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .loading-sub {
+      margin: 0 0 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 380px;
+    }
+    .loading-steps {
+      width: 100%;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      transition: color 0.15s;
+    }
+    .step-item.active {
+      color: var(--text);
+      font-weight: 550;
+    }
+    .step-item.done {
+      color: var(--text-secondary);
+    }
+    .step-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1.5px solid var(--border-strong);
+      color: transparent;
+    }
+    .step-item.active .step-icon {
+      border-color: rgba(110, 127, 243, 0.3);
+      border-top-color: var(--accent);
+      animation: miloxi-spin 0.8s linear infinite;
+    }
+    .step-item.done .step-icon {
+      border-color: rgba(74, 222, 128, 0.5);
+      background: rgba(74, 222, 128, 0.16);
+      color: var(--ok);
+      animation: none;
+    }
+    .loading-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding: 0 2px;
+    }
+    .loading-tail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+      flex: 1;
+    }
+    .loading-elapsed {
+      flex-shrink: 0;
+      color: var(--text-secondary);
+    }
+    .loading-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
     .settings-pop {
       position: absolute;
       top: 8px;
@@ -411,6 +545,41 @@
         id="studioFrame"
         allow="camera; microphone; autoplay; display-capture"
       ></iframe>
+
+      <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card">
+          <div class="spinner-ring" aria-hidden="true"></div>
+          <h2 id="loadingTitle" class="loading-title">Starting Miloxi…</h2>
+          <p id="loadingSub" class="loading-sub">
+            Preparing your Modal NVIDIA B200 GPU session. The Studio will open automatically once ready to use.
+          </p>
+
+          <div id="loadingSteps" class="loading-steps">
+            <div id="stepDeploy" class="step-item">
+              <span class="step-icon">✓</span>
+              <span>Deploy backend to Modal</span>
+            </div>
+            <div id="stepBoot" class="step-item">
+              <span class="step-icon">✓</span>
+              <span>Boot NVIDIA B200 &amp; load model weights</span>
+            </div>
+            <div id="stepWarm" class="step-item">
+              <span class="step-icon">✓</span>
+              <span>Warm up real-time engine (832×480)</span>
+            </div>
+          </div>
+
+          <div class="loading-meta">
+            <span id="loadingTail" class="loading-tail">Initializing…</span>
+            <span id="loadingElapsed" class="loading-elapsed">0:00</span>
+          </div>
+
+          <div class="loading-actions">
+            <button id="loadingLogsBtn">View Logs</button>
+            <button id="enterEarlyBtn" style="display:none;">Enter Studio While Warming</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <section id="logDrawer" class="log-drawer">
@@ -455,14 +624,73 @@
     const logDrawer = document.getElementById("logDrawer");
     const logPre = document.getElementById("logPre");
     const clearLogsBtn = document.getElementById("clearLogsBtn");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const loadingTitle = document.getElementById("loadingTitle");
+    const loadingSub = document.getElementById("loadingSub");
+    const loadingSteps = document.getElementById("loadingSteps");
+    const stepDeploy = document.getElementById("stepDeploy");
+    const stepBoot = document.getElementById("stepBoot");
+    const stepWarm = document.getElementById("stepWarm");
+    const loadingTail = document.getElementById("loadingTail");
+    const loadingElapsed = document.getElementById("loadingElapsed");
+    const loadingLogsBtn = document.getElementById("loadingLogsBtn");
+    const enterEarlyBtn = document.getElementById("enterEarlyBtn");
 
     let activeUrl = null;
     let activeAppId = null;
     let showingGradio = false;
     let healthPollTimer = null;
+    let loadingStartedAt = 0;
+    let loadingTimer = null;
+    let pendingFrameReveal = false;
 
     pythonInput.value = localStorage.getItem("loxi_python_override") || "";
     urlInput.value = localStorage.getItem("loxi_manual_url") || "";
+
+    function formatElapsed(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function setLoadingSteps(deployState, bootState, warmState) {
+      stepDeploy.className = "step-item" + (deployState ? ` ${deployState}` : "");
+      stepBoot.className = "step-item" + (bootState ? ` ${bootState}` : "");
+      stepWarm.className = "step-item" + (warmState ? ` ${warmState}` : "");
+    }
+
+    function showLoading(title, sub, opts = {}) {
+      loadingTitle.textContent = title;
+      loadingSub.textContent = sub;
+      const showSteps = opts.showSteps !== false;
+      loadingSteps.style.display = showSteps ? "flex" : "none";
+      enterEarlyBtn.style.display = opts.allowEarly ? "inline-block" : "none";
+      if (opts.steps) {
+        setLoadingSteps(opts.steps[0], opts.steps[1], opts.steps[2]);
+      }
+      if (opts.tail) {
+        loadingTail.textContent = opts.tail;
+      }
+      if (opts.resetTimer || !loadingStartedAt) {
+        loadingStartedAt = Date.now();
+        loadingElapsed.textContent = "0:00";
+      }
+      clearInterval(loadingTimer);
+      loadingTimer = setInterval(() => {
+        loadingElapsed.textContent = formatElapsed(Date.now() - loadingStartedAt);
+      }, 1000);
+      loadingOverlay.classList.add("visible");
+    }
+
+    function hideLoading() {
+      clearInterval(loadingTimer);
+      loadingTimer = null;
+      loadingStartedAt = 0;
+      pendingFrameReveal = false;
+      enterEarlyBtn.style.display = "none";
+      loadingOverlay.classList.remove("visible");
+    }
 
     function setStatus(kind, text) {
       statusDot.className = "dot" + (kind ? ` ${kind}` : "");
@@ -474,9 +702,13 @@
       logPre.textContent += (logPre.textContent ? "\n" : "") + line;
       if (logPre.textContent.length > 120000) logPre.textContent = logPre.textContent.slice(-90000);
       if (atBottom) logPre.scrollTop = logPre.scrollHeight;
+      const trimmed = line.trim();
+      if (trimmed && loadingOverlay.classList.contains("visible")) {
+        loadingTail.textContent = trimmed.slice(0, 90);
+      }
     }
 
-    // Handle frame relay AND auto-open OBS Preview window requests from embedded /live studio
+    // Handle frame relay, auto-open OBS Preview window, and engine-ready notifications from /live
     window.addEventListener("message", async (event) => {
       const data = event.data;
       if (!data) return;
@@ -492,10 +724,19 @@
         } catch (err) {
           appendLog(`[error] open_obs_preview failed: ${err}`);
         }
+      } else if (data.type === "loxi-engine-ready") {
+        setStatus("ok", `LIVE · ${data.gpu || "NVIDIA B200"}`);
       }
     });
 
-    function showStudio(baseUrl) {
+    studioFrame.addEventListener("load", () => {
+      if (pendingFrameReveal) {
+        pendingFrameReveal = false;
+        hideLoading();
+      }
+    });
+
+    function showStudio(baseUrl, opts = {}) {
       activeUrl = baseUrl.replace(/\/+$/, "");
       showingGradio = false;
       gradioBtn.disabled = false;
@@ -503,14 +744,37 @@
       document.getElementById("infoSession").textContent = activeAppId
         ? `${activeAppId} · ${activeUrl}`
         : activeUrl;
-      studioFrame.src = `${activeUrl}/live`;
+
+      pendingFrameReveal = true;
+      showLoading(
+        opts.stillWarming ? "Opening Miloxi Studio…" : "Loading Miloxi Studio…",
+        opts.stillWarming
+          ? "Opening Studio while B200 finishes warming in the background."
+          : "Almost ready — loading your real-time studio interface.",
+        {
+          showSteps: true,
+          steps: ["done", "done", opts.stillWarming ? "active" : "done"],
+          tail: `Loading ${activeUrl}/live`,
+        }
+      );
+
       studioFrame.style.display = "block";
       splash.style.display = "none";
+      studioFrame.src = `${activeUrl}/live`;
+
+      // Safety fallback in case onload already fired or takes unexpectedly long
+      setTimeout(() => {
+        if (pendingFrameReveal) {
+          pendingFrameReveal = false;
+          hideLoading();
+        }
+      }, 6000);
     }
 
     function hideStudio(message) {
       clearInterval(healthPollTimer);
       healthPollTimer = null;
+      pendingFrameReveal = false;
       studioFrame.src = "about:blank";
       studioFrame.style.display = "none";
       splash.style.display = "flex";
@@ -523,20 +787,51 @@
       clearInterval(healthPollTimer);
       activeUrl = baseUrl.replace(/\/+$/, "");
       openNowBtn.style.display = "inline-block";
-      setStatus("warn", "Warming B200 (~35–60s cached)…");
-      splashMsg.textContent = `Deployed at ${activeUrl}. Warming NVIDIA B200 container — Studio will open automatically once ready (or click Open Studio Now).`;
+      setStatus("warn", "Booting NVIDIA B200…");
+      splashMsg.textContent = `Deployed at ${activeUrl}. Booting NVIDIA B200 container — Studio will open automatically once ready.`;
+      showLoading(
+        "Booting NVIDIA B200 GPU…",
+        "Starting your dedicated GPU container and loading model weights into VRAM.",
+        {
+          showSteps: true,
+          steps: ["done", "active", ""],
+          tail: `Waiting for ${activeUrl}/api/health …`,
+        }
+      );
       appendLog(`[desktop] Polling health at ${activeUrl}/api/health ...`);
 
       let loggedCorsHint = false;
+      let sawWarmup = false;
+
       const checkOnce = async () => {
         try {
           const r = await fetch(`${activeUrl}/api/health`, { cache: "no-store" });
           if (r.ok) {
             const data = await r.json();
+            const gpuName = data.gpu || "NVIDIA B200";
+            if (!data.warmed_up) {
+              if (!sawWarmup) {
+                sawWarmup = true;
+                appendLog(`[desktop] ${gpuName} online — warming steady-state engine (832×480)…`);
+              }
+              setStatus("warn", `Warming ${gpuName}…`);
+              showLoading(
+                "Warming Up AI Engine…",
+                `${gpuName} is online. Preparing the real-time 832×480 engine so your first stream starts at full speed.`,
+                {
+                  showSteps: true,
+                  steps: ["done", "done", "active"],
+                  allowEarly: true,
+                  tail: `${gpuName} · warming 832×480 steady-state cache…`,
+                }
+              );
+              return false;
+            }
+
             clearInterval(healthPollTimer);
             healthPollTimer = null;
             openNowBtn.style.display = "none";
-            setStatus("ok", `LIVE · ${data.gpu || "NVIDIA B200"}`);
+            setStatus("ok", `LIVE · ${gpuName}`);
             showStudio(activeUrl);
             return true;
           }
@@ -561,7 +856,7 @@
       };
 
       if (await checkOnce()) return;
-      healthPollTimer = setInterval(checkOnce, 3000);
+      healthPollTimer = setInterval(checkOnce, 2000);
     }
 
     async function refreshEnv() {
@@ -605,12 +900,23 @@
       splashSpinBtn.disabled = true;
       setStatus("warn", "Deploying B200…");
       splashMsg.textContent = "Deploying modal_app.py silently in the background. Open Logs anytime to inspect progress.";
+      showLoading(
+        "Deploying Miloxi to Modal…",
+        "Publishing your backend silently in the background. No terminal window needed.",
+        {
+          resetTimer: true,
+          showSteps: true,
+          steps: ["active", "", ""],
+          tail: "Running modal deploy modal_app.py …",
+        }
+      );
       try {
         const msg = await invoke("spin_up_modal", {
           pythonOverride: pythonInput.value.trim() || null,
         });
         appendLog(`[desktop] ${msg}`);
       } catch (err) {
+        hideLoading();
         setStatus("err", "Spin-up failed");
         appendLog(`[error] ${err}`);
         logDrawer.classList.add("open");
@@ -625,6 +931,15 @@
       stopBtn.disabled = true;
       setStatus("warn", "Force stopping GPU…");
       hideStudio("Forcibly stopping Modal app and terminating any running B200 containers…");
+      showLoading(
+        "Stopping NVIDIA B200 GPU…",
+        "Terminating active Modal containers and halting GPU billing.",
+        {
+          resetTimer: true,
+          showSteps: false,
+          tail: "Running modal app stop --yes …",
+        }
+      );
       try {
         const res = await invoke("force_stop_modal", {
           pythonOverride: pythonInput.value.trim() || null,
@@ -645,6 +960,7 @@
         logDrawer.classList.add("open");
         logsBtn.classList.add("active");
       } finally {
+        hideLoading();
         stopBtn.disabled = false;
         spinBtn.disabled = false;
         splashSpinBtn.disabled = false;
@@ -667,9 +983,22 @@
         clearInterval(healthPollTimer);
         healthPollTimer = null;
         openNowBtn.style.display = "none";
-        setStatus("ok", "LIVE · NVIDIA B200");
-        showStudio(activeUrl);
+        setStatus("warn", "Warming B200…");
+        showStudio(activeUrl, { stillWarming: true });
       }
+    });
+    enterEarlyBtn.addEventListener("click", () => {
+      if (activeUrl) {
+        clearInterval(healthPollTimer);
+        healthPollTimer = null;
+        openNowBtn.style.display = "none";
+        setStatus("warn", "Warming B200…");
+        showStudio(activeUrl, { stillWarming: true });
+      }
+    });
+    loadingLogsBtn.addEventListener("click", () => {
+      const open = logDrawer.classList.toggle("open");
+      logsBtn.classList.toggle("active", open);
     });
     stopBtn.addEventListener("click", forceStop);
     obsBtn.addEventListener("click", () => openObsPreview(false));
@@ -679,8 +1008,20 @@
     gradioBtn.addEventListener("click", () => {
       if (!activeUrl) return;
       showingGradio = !showingGradio;
+      pendingFrameReveal = true;
+      showLoading(
+        showingGradio ? "Loading Clip Swapper…" : "Loading Live Studio…",
+        "Switching workspace view…",
+        { resetTimer: true, showSteps: false, tail: showingGradio ? `${activeUrl}/` : `${activeUrl}/live` }
+      );
       studioFrame.src = showingGradio ? `${activeUrl}/` : `${activeUrl}/live`;
       gradioBtn.textContent = showingGradio ? "Live Mode" : "Clip Mode";
+      setTimeout(() => {
+        if (pendingFrameReveal) {
+          pendingFrameReveal = false;
+          hideLoading();
+        }
+      }, 6000);
     });
 
     logsBtn.addEventListener("click", () => {
@@ -734,9 +1075,24 @@
       });
       tauriEvent.listen("modal-status", (ev) => {
         const st = String(ev.payload);
-        if (st === "deploying") setStatus("warn", "Deploying B200…");
-        else if (st === "stopping") setStatus("warn", "Stopping GPU…");
-        else if (st === "stopped") setStatus("", "Idle · GPU Off");
+        if (st === "deploying") {
+          setStatus("warn", "Deploying B200…");
+        } else if (st === "stopping") {
+          setStatus("warn", "Stopping GPU…");
+        } else if (st === "stopped") {
+          hideLoading();
+          setStatus("", "Idle · GPU Off");
+        } else if (st === "error") {
+          if (!activeUrl && loadingOverlay.classList.contains("visible")) {
+            hideLoading();
+            setStatus("err", "Deploy failed · check Logs");
+            splashMsg.textContent = "Modal deploy stopped before reaching Ready. Check the Logs drawer below for details.";
+            logDrawer.classList.add("open");
+            logsBtn.classList.add("active");
+            spinBtn.disabled = false;
+            splashSpinBtn.disabled = false;
+          }
+        }
       });
     }
 
