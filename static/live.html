@@ -557,7 +557,7 @@
         </div>
 
         <div class="field-full">
-          <label class="field" for="qualRange">Output JPEG Quality: <span id="qualVal" style="color:var(--text);">88</span>%</label>
+          <label class="field" for="qualRange">Output Quality: <span id="qualVal" style="color:var(--text);">88</span>%</label>
           <input type="range" id="qualRange" min="60" max="95" value="88" step="2" />
         </div>
 
@@ -571,6 +571,10 @@
         <label class="toggle-row">
           <span>Steady-state compiled DiT (chunk 6+)</span>
           <input type="checkbox" id="compileToggle" checked />
+        </label>
+        <label class="toggle-row" title="Use WebP instead of JPEG (~35% smaller download, slightly softer edges)">
+          <span>WebP output (lower network latency)</span>
+          <input type="checkbox" id="webpToggle" />
         </label>
         <label class="toggle-row" title="Low-bandwidth mode only: downscales driving input to half-res (softer background/edges)">
           <span>Low-bandwidth uplink (half-res driving)</span>
@@ -665,6 +669,7 @@
     const resSelect = document.getElementById("resSelect");
     const pipelineSelect = document.getElementById("pipelineSelect");
     const compileToggle = document.getElementById("compileToggle");
+    const webpToggle = document.getElementById("webpToggle");
     const turboUplinkToggle = document.getElementById("turboUplinkToggle");
     const autoObsToggle = document.getElementById("autoObsToggle");
     const mirrorToggle = document.getElementById("mirrorToggle");
@@ -841,10 +846,15 @@
       try {
         const res = await fetch("/api/health");
         const data = await res.json();
-        const compiled = (data.compiled_resolutions || []).join(", ") || "none";
-        statusDot.className = "dot ok";
-        statusText.textContent = `${data.gpu} · Ready`;
+        const compiled = (data.compiled_resolutions || []).join(", ") || "warming…";
+        statusDot.className = data.warmed_up ? "dot ok" : "dot warn";
+        statusText.textContent = data.warmed_up
+          ? `${data.gpu} · Ready`
+          : `${data.gpu} · Warming steady-state…`;
         if (gpuMeta) gpuMeta.textContent = `${data.gpu} · compiled: ${compiled}`;
+        if (!data.warmed_up && !streaming) {
+          setTimeout(checkHealth, 4000);
+        }
       } catch {
         statusDot.className = "dot err";
         statusText.textContent = "Backend unreachable";
@@ -1181,7 +1191,7 @@
           compile_steady: compileToggle.checked,
           seed: parseInt(document.getElementById("seedInput").value, 10) || 43,
           output_quality: parseInt(qualRange.value, 10) || 88,
-          output_format: "jpeg",
+          output_format: webpToggle.checked ? "webp" : "jpeg",
         }));
       };
 

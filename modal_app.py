@@ -32,7 +32,7 @@ DEFAULT_WIDTH = int(os.environ.get("LOXI_WIDTH", "832"))
 DEFAULT_HEIGHT = int(os.environ.get("LOXI_HEIGHT", "480"))
 ENABLE_COMPILE_STEADY = os.environ.get("LOXI_COMPILE_STEADY", "1") == "1"
 ENABLE_WARMUP = os.environ.get("LOXI_WARMUP", "1") == "1"
-WARMUP_PRESETS = os.environ.get("LOXI_WARMUP_PRESETS", "768x432,832x480")
+WARMUP_PRESETS = os.environ.get("LOXI_WARMUP_PRESETS", "832x480")
 
 LOCAL_ROOT = Path(__file__).resolve().parent
 
@@ -228,15 +228,25 @@ class LoxiEditService:
         )
 
         if do_warmup:
+            import threading
             from loxi_engine import RESOLUTION_PRESETS
 
             preset_keys = [
                 k.strip() for k in WARMUP_PRESETS.split(",") if k.strip() in RESOLUTION_PRESETS
             ]
             targets = [RESOLUTION_PRESETS[k] for k in preset_keys] or [(width, height)]
-            self.engine.warmup(resolutions=targets)
-            if do_compile_steady:
-                compile_cache_volume.commit()
+
+            def _bg_warmup():
+                try:
+                    self.engine.warmup(resolutions=targets)
+                    if do_compile_steady:
+                        compile_cache_volume.commit()
+                except Exception as exc:
+                    print(f"[warmup] Background warmup error: {exc}", flush=True)
+
+            # Run warmup asynchronously so /live opens immediately (~8s after boot)
+            # while steady-state DiT finishes compiling in the background.
+            threading.Thread(target=_bg_warmup, daemon=True, name="loxi-warmup").start()
 
     @modal.asgi_app()
     def web(self):
