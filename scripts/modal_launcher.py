@@ -24,6 +24,7 @@ SESSION_FILE = STATE_DIR / "session.json"
 
 URL_RE = re.compile(r"https://[a-zA-Z0-9._-]+\.modal\.run")
 APP_ID_RE = re.compile(r"\b(ap-[a-zA-Z0-9]{22})\b")
+SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
 def write_session(data: dict) -> None:
@@ -65,6 +66,7 @@ def resolve_deployed_app_id() -> str | None:
             capture_output=True,
             text=True,
             timeout=20,
+            creationflags=SUBPROC_FLAGS,
         )
         raw = res.stdout
         s, e = raw.find("["), raw.rfind("]")
@@ -124,6 +126,7 @@ def main() -> int:
         text=True,
         bufsize=1,
         env=env,
+        creationflags=SUBPROC_FLAGS,
     )
     session["child_pid"] = proc.pid
     write_session(session)
@@ -193,6 +196,7 @@ def main() -> int:
                 text=True,
                 bufsize=1,
                 env=env,
+                creationflags=SUBPROC_FLAGS,
             )
             session["child_pid"] = log_proc.pid
             write_session(session)

@@ -16,6 +16,7 @@ import sys
 APP_NAME = "loxi-edit-h100"
 STATE_DIR = Path.home() / ".loxi-edit"
 SESSION_FILE = STATE_DIR / "session.json"
+SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
 def _run_modal(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
@@ -24,6 +25,7 @@ def _run_modal(args: list[str], timeout: int = 30) -> subprocess.CompletedProces
         capture_output=True,
         text=True,
         timeout=timeout,
+        creationflags=SUBPROC_FLAGS,
     )
 
 
@@ -37,6 +39,7 @@ def _kill_pid(pid: int | None) -> bool:
                 capture_output=True,
                 text=True,
                 timeout=10,
+                creationflags=SUBPROC_FLAGS,
             )
             return res.returncode == 0
         os.kill(pid, signal.SIGTERM)
