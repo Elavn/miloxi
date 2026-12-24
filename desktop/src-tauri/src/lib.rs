@@ -75,10 +75,21 @@ fn home_dir() -> PathBuf {
     PathBuf::from(".")
 }
 
+fn strip_windows_verbatim_prefix(p: PathBuf) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let s = p.to_string_lossy();
+        if let Some(stripped) = s.strip_prefix(r"\\?\") {
+            return PathBuf::from(stripped);
+        }
+    }
+    p
+}
+
 fn resolve_backend_dir(app: &AppHandle) -> PathBuf {
     // 1. Self-contained packaged bundle resource dir (macOS .app/Contents/Resources/backend or Windows)
     if let Ok(res_dir) = app.path().resource_dir() {
-        let bundled = res_dir.join("backend");
+        let bundled = strip_windows_verbatim_prefix(res_dir.join("backend"));
         if bundled.join("modal_app.py").is_file() {
             return bundled;
         }
@@ -91,12 +102,13 @@ fn resolve_backend_dir(app: &AppHandle) -> PathBuf {
     ];
     for c in dev_candidates {
         if let Ok(abs) = std::fs::canonicalize(&c) {
-            if abs.join("modal_app.py").is_file() {
-                return abs;
+            let clean = strip_windows_verbatim_prefix(abs);
+            if clean.join("modal_app.py").is_file() {
+                return clean;
             }
         }
     }
-    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    strip_windows_verbatim_prefix(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
 fn resolve_python(backend_dir: &Path, override_path: Option<&str>) -> String {

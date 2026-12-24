@@ -89,7 +89,12 @@ def main() -> int:
     parser.add_argument("--no-logs", action="store_true", help="Exit after deploy instead of tailing logs")
     args = parser.parse_args()
 
-    project_dir = args.project_dir.expanduser().resolve()
+    raw_dir = str(args.project_dir)
+    if os.name == "nt" and raw_dir.startswith("\\\\?\\"):
+        raw_dir = raw_dir[4:]
+    project_dir = Path(raw_dir).expanduser().resolve()
+    if os.name == "nt" and str(project_dir).startswith("\\\\?\\"):
+        project_dir = Path(str(project_dir)[4:])
     modal_app = project_dir / "modal_app.py"
     if not modal_app.is_file():
         print(f"ERROR: Could not find modal_app.py at {modal_app}", flush=True)
@@ -116,8 +121,10 @@ def main() -> int:
     env["COLUMNS"] = "320"
     env["NO_COLOR"] = "1"
 
-    cmd = [sys.executable, "-u", "-m", "modal", args.mode, str(modal_app)]
-    print(f"[launcher] Running: {' '.join(cmd)}", flush=True)
+    # Pass relative "modal_app.py" (we already chdir'd to project_dir) so Modal CLI
+    # does not misparse the Windows drive-letter colon ("C:\...") as an object ref.
+    cmd = [sys.executable, "-u", "-m", "modal", args.mode, "modal_app.py"]
+    print(f"[launcher] Running: {' '.join(cmd)} (cwd={project_dir})", flush=True)
 
     proc = subprocess.Popen(
         cmd,
