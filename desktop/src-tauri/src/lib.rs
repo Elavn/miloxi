@@ -62,14 +62,30 @@ fn hide_window(cmd: &mut Command) {
 }
 
 fn home_dir() -> PathBuf {
-    if let Ok(h) = std::env::var("HOME") {
-        if !h.is_empty() {
-            return PathBuf::from(h);
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(h) = std::env::var("USERPROFILE") {
+            if !h.is_empty() {
+                return PathBuf::from(h);
+            }
+        }
+        if let Ok(h) = std::env::var("HOME") {
+            if !h.is_empty() {
+                return PathBuf::from(h);
+            }
         }
     }
-    if let Ok(h) = std::env::var("USERPROFILE") {
-        if !h.is_empty() {
-            return PathBuf::from(h);
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Ok(h) = std::env::var("HOME") {
+            if !h.is_empty() {
+                return PathBuf::from(h);
+            }
+        }
+        if let Ok(h) = std::env::var("USERPROFILE") {
+            if !h.is_empty() {
+                return PathBuf::from(h);
+            }
         }
     }
     PathBuf::from(".")
@@ -185,8 +201,14 @@ fn run_force_stop_sync(app: &AppHandle, python_override: Option<String>) -> Stop
     let stop_script = backend_dir.join("scripts").join("modal_stop.py");
 
     let mut cmd = Command::new(&python);
-    cmd.arg(&stop_script)
+    cmd.arg("-u")
+        .arg(&stop_script)
         .current_dir(&backend_dir)
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .env("NO_COLOR", "1")
+        .env("COLUMNS", "320")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     hide_window(&mut cmd);
@@ -289,6 +311,8 @@ fn spin_up_modal(
         .arg("deploy")
         .current_dir(&backend_dir)
         .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
         .env("COLUMNS", "320")
         .env("NO_COLOR", "1")
         .stdout(Stdio::piped())
@@ -311,9 +335,14 @@ fn spin_up_modal(
     if let Some(out) = stdout {
         let app_clone = app.clone();
         std::thread::spawn(move || {
-            let reader = BufReader::new(out);
+            let mut reader = BufReader::new(out);
             let mut emitted_ready = false;
-            for line in reader.lines().map_while(Result::ok) {
+            let mut buf = Vec::new();
+            while reader.read_until(b'\n', &mut buf).unwrap_or(0) > 0 {
+                let line = String::from_utf8_lossy(&buf)
+                    .trim_end_matches(&['\r', '\n'][..])
+                    .to_string();
+                buf.clear();
                 if let Some(url) = line.strip_prefix("LOXI_READY_URL=") {
                     emitted_ready = true;
                     let _ = app_clone.emit("modal-ready", url.trim().to_string());
@@ -335,8 +364,13 @@ fn spin_up_modal(
     if let Some(err) = stderr {
         let app_clone = app.clone();
         std::thread::spawn(move || {
-            let reader = BufReader::new(err);
-            for line in reader.lines().map_while(Result::ok) {
+            let mut reader = BufReader::new(err);
+            let mut buf = Vec::new();
+            while reader.read_until(b'\n', &mut buf).unwrap_or(0) > 0 {
+                let line = String::from_utf8_lossy(&buf)
+                    .trim_end_matches(&['\r', '\n'][..])
+                    .to_string();
+                buf.clear();
                 let _ = app_clone.emit("modal-log", format!("[stderr] {line}"));
             }
         });

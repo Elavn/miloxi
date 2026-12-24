@@ -19,12 +19,34 @@ SESSION_FILE = STATE_DIR / "session.json"
 SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
+def _utf8_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["NO_COLOR"] = "1"
+    env["COLUMNS"] = "320"
+    return env
+
+
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def _run_modal(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "-m", "modal", *args],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
+        env=_utf8_env(),
         creationflags=SUBPROC_FLAGS,
     )
 
@@ -38,6 +60,8 @@ def _kill_pid(pid: int | None) -> bool:
                 ["taskkill", "/F", "/T", "/PID", str(pid)],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=10,
                 creationflags=SUBPROC_FLAGS,
             )
@@ -133,6 +157,7 @@ def force_stop_all(app_name: str = APP_NAME) -> dict:
 
 
 def main() -> int:
+    _configure_utf8_stdio()
     app_name = sys.argv[1] if len(sys.argv) > 1 else APP_NAME
     result = force_stop_all(app_name)
     print(json.dumps(result))

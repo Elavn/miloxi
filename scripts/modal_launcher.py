@@ -27,6 +27,26 @@ APP_ID_RE = re.compile(r"\b(ap-[a-zA-Z0-9]{22})\b")
 SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
+def _utf8_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    # Prevent Rich CLI output from truncating/wrapping long *.modal.run URLs
+    env["COLUMNS"] = "320"
+    env["NO_COLOR"] = "1"
+    return env
+
+
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def write_session(data: dict) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = SESSION_FILE.with_suffix(".tmp")
@@ -65,7 +85,10 @@ def resolve_deployed_app_id() -> str | None:
             [sys.executable, "-m", "modal", "app", "list", "--json"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=20,
+            env=_utf8_env(),
             creationflags=SUBPROC_FLAGS,
         )
         raw = res.stdout
@@ -83,6 +106,8 @@ def resolve_deployed_app_id() -> str | None:
 
 
 def main() -> int:
+    _configure_utf8_stdio()
+
     parser = argparse.ArgumentParser(description="Launch Loxi-Edit on Modal")
     parser.add_argument("--project-dir", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--mode", choices=["deploy", "serve"], default="deploy")
@@ -115,11 +140,7 @@ def main() -> int:
     }
     write_session(session)
 
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
-    # Prevent Rich CLI output from truncating/wrapping long *.modal.run URLs
-    env["COLUMNS"] = "320"
-    env["NO_COLOR"] = "1"
+    env = _utf8_env()
 
     # Pass relative "modal_app.py" (we already chdir'd to project_dir) so Modal CLI
     # does not misparse the Windows drive-letter colon ("C:\...") as an object ref.
@@ -131,6 +152,8 @@ def main() -> int:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         bufsize=1,
         env=env,
         creationflags=SUBPROC_FLAGS,
@@ -201,6 +224,8 @@ def main() -> int:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 bufsize=1,
                 env=env,
                 creationflags=SUBPROC_FLAGS,
