@@ -2,8 +2,9 @@
   "name": "miloxi-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Miloxi — Realtime Character Swap Studio (Modal B200 + OBS Preview)",
+  "description": "Miloxi — Real-Time Character Studio (Xmax AI Cloud + Modal B200 + OBS Preview)",
   "scripts": {
+    "sync:xmax": "node -e \"const fs=require('fs'); fs.rmSync('ui/vendor/xmax',{recursive:true,force:true}); fs.cpSync('node_modules/@xmaxai/web-sdk/dist/browser','ui/vendor/xmax',{recursive:true}); console.log('Synced Xmax browser SDK');\"",
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
@@ -11,5 +12,8 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.0"
+  },
+  "dependencies": {
+    "@xmaxai/web-sdk": "^2.2.2"
   }
 }

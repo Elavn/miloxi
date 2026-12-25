@@ -32,6 +32,46 @@ impl Default for AppState {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct MiloxiConfig {
+    #[serde(default)]
+    xmax_api_key: String,
+    #[serde(default = "default_xmax_env")]
+    xmax_environment: String,
+    #[serde(default = "default_xmax_model")]
+    xmax_model: String,
+    #[serde(default = "default_engine")]
+    active_engine: String,
+    #[serde(default)]
+    xmax_prompt: String,
+    #[serde(default)]
+    python_override: String,
+    #[serde(default)]
+    manual_modal_url: String,
+    #[serde(default = "default_true")]
+    auto_stop_modal: bool,
+}
+
+fn default_xmax_env() -> String { "global".to_string() }
+fn default_xmax_model() -> String { "x2.2".to_string() }
+fn default_engine() -> String { "xmax".to_string() }
+fn default_true() -> bool { true }
+
+impl Default for MiloxiConfig {
+    fn default() -> Self {
+        Self {
+            xmax_api_key: String::new(),
+            xmax_environment: default_xmax_env(),
+            xmax_model: default_xmax_model(),
+            active_engine: default_engine(),
+            xmax_prompt: String::new(),
+            python_override: String::new(),
+            manual_modal_url: String::new(),
+            auto_stop_modal: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 struct EnvInfo {
     backend_dir: String,
@@ -186,6 +226,44 @@ fn read_session_json() -> Option<serde_json::Value> {
     serde_json::from_str(&raw).ok()
 }
 
+fn miloxi_config_path() -> PathBuf {
+    home_dir().join(".miloxi").join("config.json")
+}
+
+fn load_config_from_disk() -> MiloxiConfig {
+    let path = miloxi_config_path();
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return MiloxiConfig::default();
+    };
+    serde_json::from_str::<MiloxiConfig>(&raw).unwrap_or_default()
+}
+
+fn save_config_to_disk(cfg: &MiloxiConfig) -> Result<(), String> {
+    let path = miloxi_config_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create config directory: {e}"))?;
+    }
+    let json = serde_json::to_string_pretty(cfg)
+        .map_err(|e| format!("Failed to serialize config: {e}"))?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, &json).map_err(|e| format!("Failed to write config: {e}"))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+
+    if let Err(rename_err) = std::fs::rename(&tmp, &path) {
+        // On Windows, rename can fail if target exists or is briefly scanned; fall back cleanly.
+        std::fs::copy(&tmp, &path)
+            .map_err(|e| format!("Failed to save config ({rename_err}; copy fallback: {e})"))?;
+        let _ = std::fs::remove_file(&tmp);
+    }
+    Ok(())
+}
+
 fn kill_tracked_child(state: &AppState) {
     if let Ok(mut guard) = state.child.lock() {
         if let Some(mut child) = guard.take() {
@@ -240,6 +318,40 @@ fn run_force_stop_sync(app: &AppHandle, python_override: Option<String>) -> Stop
             errors: vec![format!("Failed to execute {python}: {e}")],
         },
     }
+}
+
+#[tauri::command]
+fn load_app_config(state: State<'_, AppState>) -> MiloxiConfig {
+    let cfg = load_config_from_disk();
+    if !cfg.python_override.trim().is_empty() {
+        if let Ok(mut guard) = state.python_override.lock() {
+            *guard = Some(cfg.python_override.trim().to_string());
+        }
+    }
+    state.auto_stop.store(cfg.auto_stop_modal, Ordering::SeqCst);
+    cfg
+}
+
+#[tauri::command]
+fn save_app_config(
+    config: MiloxiConfig,
+    state: State<'_, AppState>,
+) -> Result<MiloxiConfig, String> {
+    save_config_to_disk(&config)?;
+    if let Ok(mut guard) = state.python_override.lock() {
+        let trimmed = config.python_override.trim().to_string();
+        *guard = if trimmed.is_empty() { None } else { Some(trimmed) };
+    }
+    state.auto_stop.store(config.auto_stop_modal, Ordering::SeqCst);
+    Ok(config)
+}
+
+#[tauri::command]
+fn clear_xmax_api_key() -> Result<MiloxiConfig, String> {
+    let mut cfg = load_config_from_disk();
+    cfg.xmax_api_key.clear();
+    save_config_to_disk(&cfg)?;
+    Ok(cfg)
 }
 
 #[tauri::command]
@@ -455,6 +567,9 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
+            load_app_config,
+            save_app_config,
+            clear_xmax_api_key,
             get_environment_info,
             set_settings,
             spin_up_modal,

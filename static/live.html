@@ -4,25 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Miloxi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0c0d10;
-      --surface: #12141a;
-      --raised: #171a22;
-      --input: #0e1015;
-      --border: #232734;
-      --border-strong: #2f3547;
-      --text: #f1f3f7;
-      --text-secondary: #b7bfce;
-      --muted: #7f8799;
-      --accent: #6e7ff3;
-      --accent-hover: #8090f7;
-      --ok: #4ade80;
+      --bg: #090a0d;
+      --surface: #13151c;
+      --raised: #1a1d27;
+      --input: #0c0e13;
+      --border: rgba(255, 255, 255, 0.075);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f5f8;
+      --text-secondary: #a6adbf;
+      --muted: #6e7588;
+      --accent: #0ea5e9;
+      --accent-hover: #38bdf8;
+      --ok: #34d399;
       --warn: #f59e0b;
-      --danger: #e5484d;
-      --danger-hover: #ef5f63;
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
-      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      --danger: #ef4444;
+      --danger-hover: #f85a5a;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
     }
 
     * { box-sizing: border-box; }
@@ -117,12 +120,11 @@
     }
 
     .section-label {
-      font-size: 11px;
+      font-size: 12.5px;
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      margin: 0 0 12px;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      margin: 0 0 11px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -482,8 +484,8 @@
       gap: 11px;
       padding: 11px 14px;
       border-radius: 10px;
-      background: rgba(110, 127, 243, 0.09);
-      border: 1px solid rgba(110, 127, 243, 0.32);
+      background: rgba(56, 189, 248, 0.09);
+      border: 1px solid rgba(56, 189, 248, 0.32);
       font-size: 12.5px;
       color: var(--text-secondary);
     }
@@ -492,8 +494,8 @@
       width: 15px;
       height: 15px;
       border-radius: 50%;
-      border: 2px solid rgba(110, 127, 243, 0.25);
-      border-top-color: var(--accent);
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent-hover);
       animation: live-spin 0.8s linear infinite;
       flex-shrink: 0;
     }

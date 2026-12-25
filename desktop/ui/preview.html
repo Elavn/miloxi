@@ -41,8 +41,9 @@
       busy = true;
       const msg = latestMsg;
       latestMsg = null;
+      let bmp = null;
       try {
-        const bmp = await createImageBitmap(msg.blob);
+        bmp = msg.bitmap ? msg.bitmap : await createImageBitmap(msg.blob);
         const w = msg.width || bmp.width;
         const h = msg.height || bmp.height;
         if (canvas.width !== w || canvas.height !== h) {
@@ -56,8 +57,10 @@
         }
         ctx.drawImage(bmp, 0, 0, w, h);
         ctx.restore();
-        if (bmp.close) bmp.close();
       } catch {}
+      if (bmp && bmp.close) {
+        try { bmp.close(); } catch {}
+      }
       busy = false;
       if (latestMsg) renderLatest();
     }
@@ -71,7 +74,7 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         return;
       }
-      if (msg.type === "loxi-preview-frame" && msg.blob) {
+      if (msg.type === "loxi-preview-frame" && (msg.blob || msg.bitmap)) {
         latestMsg = msg;
         renderLatest();
       }
